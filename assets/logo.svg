@@ -1,0 +1,61 @@
+<!-- Created by 11hopem (11 Hopem Software Ltd. Şti.) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="gymGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00ff87" />
+      <stop offset="100%" stop-color="#60efff" />
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1d" />
+      <stop offset="100%" stop-color="#040711" />
+    </linearGradient>
+    <linearGradient id="glowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00ff87" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#0061ff" stop-opacity="0.2" />
+    </linearGradient>
+    <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background Shield Canvas -->
+  <rect width="512" height="512" rx="100" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="4"/>
+
+  <!-- Outer Tech Circuit Ring -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#1e293b" stroke-width="2" stroke-dasharray="12 8" />
+  <circle cx="256" cy="256" r="170" fill="none" stroke="url(#glowGrad)" stroke-width="3" opacity="0.6"/>
+
+  <!-- QR Scan Corners -->
+  <path d="M 120 170 L 120 120 L 170 120" fill="none" stroke="url(#gymGrad)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 342 120 L 392 120 L 392 170" fill="none" stroke="url(#gymGrad)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 120 342 L 120 392 L 170 392" fill="none" stroke="url(#gymGrad)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 342 392 L 392 392 L 392 342" fill="none" stroke="url(#gymGrad)" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Central Dumbbell & Turnstile Barrier Wing -->
+  <g filter="url(#neonGlow)">
+    <!-- Dumbbell Bar -->
+    <rect x="180" y="248" width="152" height="16" rx="8" fill="url(#gymGrad)"/>
+
+    <!-- Left Weight Plates -->
+    <rect x="160" y="220" width="14" height="72" rx="4" fill="url(#gymGrad)"/>
+    <rect x="142" y="232" width="12" height="48" rx="3" fill="#60efff"/>
+
+    <!-- Right Weight Plates -->
+    <rect x="338" y="220" width="14" height="72" rx="4" fill="url(#gymGrad)"/>
+    <rect x="358" y="232" width="12" height="48" rx="3" fill="#60efff"/>
+
+    <!-- Biometric Pulse & Turnstile Rotary Gate Icon -->
+    <path d="M 216 190 Q 256 160 296 190" fill="none" stroke="#00ff87" stroke-width="5" stroke-linecap="round"/>
+    <path d="M 200 322 Q 256 352 312 322" fill="none" stroke="#00ff87" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="256" cy="256" r="18" fill="#040711" stroke="url(#gymGrad)" stroke-width="4"/>
+    <circle cx="256" cy="256" r="6" fill="#00ff87"/>
+  </g>
+
+  <!-- Typography Brand Accent -->
+  <text x="256" y="445" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="28" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="4">FITPASS TURNİKE</text>
+  <text x="256" y="475" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="600" fill="#00ff87" text-anchor="middle" letter-spacing="2">SMART ACCESS CONTROL</text>
+</svg>

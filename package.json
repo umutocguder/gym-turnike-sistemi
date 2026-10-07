@@ -1,0 +1,22 @@
+{
+  "name": "gym-turnike-sistemi",
+  "version": "1.0.0",
+  "description": "Spor Salonu Akıllı QR Geçiş, Turnike Tetikleme, Canlı Ziyaretçi ve Üyelik Takip Sistemi",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node scripts/lintCheck.js",
+    "pretest": "npm run lint"
+  },
+  "keywords": [
+    "gym",
+    "access-control",
+    "turnstile",
+    "qr-pass",
+    "membership",
+    "11hopem"
+  ],
+  "author": "11hopem <umutocgdr@gmail.com>",
+  "license": "Proprietary"
+}
