@@ -40,13 +40,13 @@ describe('FitPass Smart Access Control Engine Tests', () => {
     const result = evaluateAccessRequest(member);
     assert.strictEqual(result.decision, ACCESS_DECISION.DENIED_UNPAID);
     assert.strictEqual(result.shouldTriggerRelay, false);
-    assert.ok(result.message.includes('Ödeme gecikmesi'));
+    assert.ok(result.message.includes('Payment overdue'));
   });
 
   it('should deny access if membership has expired', () => {
     const member = {
       id: 'MEM-003',
-      fullName: 'Burak Şahin',
+      fullName: 'Burak Sahin',
       hasUnpaidDebt: false,
       paymentStatus: 'PAID',
       expiresAt: Date.now() - 24 * 60 * 60 * 1000 // Yesterday
@@ -55,14 +55,14 @@ describe('FitPass Smart Access Control Engine Tests', () => {
     const result = evaluateAccessRequest(member);
     assert.strictEqual(result.decision, ACCESS_DECISION.DENIED_EXPIRED);
     assert.strictEqual(result.shouldTriggerRelay, false);
-    assert.ok(result.message.includes('Üyelik süresi dolmuş'));
+    assert.ok(result.message.includes('Membership expired'));
   });
 
   it('should route unknown / unregistered visitors to reception and keep relay locked', () => {
     const result = evaluateAccessRequest(null);
     assert.strictEqual(result.decision, ACCESS_DECISION.DENIED_UNKNOWN_MEMBER);
     assert.strictEqual(result.shouldTriggerRelay, false);
-    assert.ok(result.message.includes('Kayıtsız misafir'));
+    assert.ok(result.message.includes('Unregistered guest'));
   });
 
   it('should simulate turnstile relay pulse with 500ms duration', async () => {

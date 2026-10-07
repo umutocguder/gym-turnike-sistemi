@@ -25,16 +25,16 @@ export function evaluateAccessRequest(member, now = Date.now()) {
   if (!member) {
     return {
       decision: ACCESS_DECISION.DENIED_UNKNOWN_MEMBER,
-      message: 'Kayıtsız misafir — Resepsiyon onayına yönlendirildi.',
+      message: 'Unregistered guest — Directed to reception approval.',
       shouldTriggerRelay: false
     };
   }
 
-  // 1. Check payment / balance status
+  // 1. Check payment and balance status
   if (member.hasUnpaidDebt || member.paymentStatus === 'OVERDUE') {
     return {
       decision: ACCESS_DECISION.DENIED_UNPAID,
-      message: 'Ödeme gecikmesi mevcut — Lütfen resepsiyona başvurunuz.',
+      message: 'Payment overdue — Please contact reception.',
       shouldTriggerRelay: false
     };
   }
@@ -43,15 +43,15 @@ export function evaluateAccessRequest(member, now = Date.now()) {
   if (member.expiresAt && now > member.expiresAt) {
     return {
       decision: ACCESS_DECISION.DENIED_EXPIRED,
-      message: 'Üyelik süresi dolmuş — Paket yenileme gereklidir.',
+      message: 'Membership expired — Package renewal required.',
       shouldTriggerRelay: false
     };
   }
 
-  // 3. Authorized member
+  // 3. Authorized active member
   return {
     decision: ACCESS_DECISION.GRANTED,
-    message: `Hoş geldiniz, ${member.fullName}! İyi antrenmanlar.`,
+    message: `Welcome, ${member.fullName}! Enjoy your workout.`,
     shouldTriggerRelay: true
   };
 }
@@ -64,7 +64,7 @@ export function evaluateAccessRequest(member, now = Date.now()) {
  */
 export async function triggerTurnstileRelay(turnstileId = 'gate-1', durationMs = 500) {
   const timestamp = Date.now();
-  // Kuru kontak (NO/COM) 500ms darbe simülasyonu
+  // Dry-contact (NO/COM) 500ms pulse simulation
   return {
     success: true,
     turnstileId,
