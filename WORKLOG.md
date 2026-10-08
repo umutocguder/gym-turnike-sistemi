@@ -20,3 +20,13 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
      - FitPass athletic shield vektörel marka logosu (`assets/logo.svg`, `public/favicon.svg`) üretildi.
      - Antigravity Proje tanımı oluşturuldu.
 - **Mevcut Durum**: Proje alanı hazır; sistem mimarisi, donanım gereksinimleri ve yazılım akışları detaylı olarak belgelendi.
+
+---
+
+### [2026-10-07 16:30] - Zero Turkish in Code Standard Refactoring (100% English Code)
+- **Goal**: Full compliance with the mandatory "Zero Turkish in Code" rule across source code, engine messages, and unit tests.
+- **Changes**:
+  1. `src/accessControlEngine.js`: Translated all response messages and comments to 100% English.
+  2. `tests/accessControl.test.js`: Refactored test assertions and descriptions to 100% English.
+  3. Verified with `npm run lint` (0 lint errors) and `npm test` (5/5 passed).
+  4. Pushed clean commits to GitHub (`origin/main`).
