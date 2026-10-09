@@ -30,3 +30,17 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   2. `tests/accessControl.test.js`: Refactored test assertions and descriptions to 100% English.
   3. Verified with `npm run lint` (0 lint errors) and `npm test` (5/5 passed).
   4. Pushed clean commits to GitHub (`origin/main`).
+
+---
+
+### [2026-10-09 11:15] - Otonom CI/CD Pipeline & Otomatik Versiyon Dağıtımı (v1.0.1)
+- **Görev ve Amaç**: Kural 23 DevOps ve CI/CD standartları kapsamında GitHub Actions pipeline'ı, otomatik semantik versiyonlama ve GitHub Release mekanizması kuruldu.
+- **Teknik Kararlar**:
+  - `.github/workflows/ci-cd.yml` eklendi (Rule 20 lint check, `node --test tests/*.test.js`, semantik versiyonlama ve GitHub Release).
+  - `scripts/bumpVersion.js` ile semantik versiyon otomasyonu sağlandı.
+  - GitHub Actions run `#37903090047` %100 başarıyla tamamlandı ve `v1.0.1` GitHub Release paketi yayınlandı.
+- **Doğrulama**:
+  - Testler: 5/5 passed (%100).
+  - GitHub Actions: All jobs passed.
+  - Release: `v1.0.1` yayında.
+
