@@ -1,0 +1,96 @@
+name: FitPass Gym Turnike CI/CD Pipeline & Autonomous Release
+
+# Created by 11hopem (11 Hopem Software Ltd. Şti.)
+# Copyright (c) 2026 11hopem. All rights reserved.
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  quality-and-tests:
+    name: Lint & Automated Testing
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js Environment (LTS 20)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Code Quality & Lint Audit (Rule 20)
+        run: npm run lint
+
+      - name: Execute Automated Test Suite (Rule 8)
+        run: npm test
+
+  autonomous-release:
+    name: Semantic Versioning & GitHub Release
+    needs: quality-and-tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code with Full History
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configure Git Author (Rule 2)
+        run: |
+          git config user.name "Umut Öçgüder"
+          git config user.email "umutocgdr@gmail.com"
+
+      - name: Determine Semantic Version Bump
+        id: versioning
+        run: |
+          LAST_COMMIT_MSG=$(git log -1 --pretty=%B)
+          if [[ "$LAST_COMMIT_MSG" == *"feat!"* ]] || [[ "$LAST_COMMIT_MSG" == *"BREAKING"* ]]; then
+            BUMP_TYPE="major"
+          elif [[ "$LAST_COMMIT_MSG" == *"feat"* ]]; then
+            BUMP_TYPE="minor"
+          else
+            BUMP_TYPE="patch"
+          fi
+          
+          node scripts/bumpVersion.js "$BUMP_TYPE"
+          NEW_VERSION=$(node -p "require('./package.json').version")
+          echo "tag_name=v$NEW_VERSION" >> $GITHUB_OUTPUT
+
+      - name: Commit & Push Version Bump
+        run: |
+          git add package.json
+          git commit -m "chore(release): bump version to ${{ steps.versioning.outputs.tag_name }} [skip ci]" || echo "No changes"
+          git tag ${{ steps.versioning.outputs.tag_name }}
+          git push origin main --tags
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.versioning.outputs.tag_name }}
+          name: "Release ${{ steps.versioning.outputs.tag_name }} - FitPass Turnike Sistemi"
+          generate_release_notes: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
