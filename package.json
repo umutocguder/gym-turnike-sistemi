@@ -1,20 +1,26 @@
 {
-  "name": "gym-turnike-sistemi",
-  "version": "1.0.3",
-  "description": "Spor Salonu Akıllı QR Geçiş, Turnike Tetikleme, Canlı Ziyaretçi ve Üyelik Takip Sistemi",
-  "main": "src/index.js",
+  "name": "fitqueen-club-turnike",
+  "version": "1.1.0",
+  "description": "Fit Queen Club (Ereğli / Konya) - Kadınlara Özel Spor Salonu Akıllı QR Turnike Geçiş, Kalan Hak ve Canlı Resepsiyon Takip Sistemi",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
+    "start": "node src/server.js --start",
     "test": "node --test tests/*.test.js",
     "lint": "node scripts/lintCheck.js",
+    "backup": "node scripts/backupGymData.js",
     "pretest": "npm run lint"
   },
   "keywords": [
+    "fitqueen",
     "gym",
+    "turnike",
     "access-control",
-    "turnstile",
     "qr-pass",
-    "membership",
+    "pilates",
+    "reformer",
+    "spinning",
+    "eregli-konya",
     "11hopem"
   ],
   "author": "11hopem <umutocgdr@gmail.com>",

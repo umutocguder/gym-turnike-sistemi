@@ -13,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-const SCAN_DIRS = ['src', 'tests', 'scripts'];
+const SCAN_DIRS = ['src', 'tests', 'scripts', 'api'];
 let totalFilesChecked = 0;
 let errorsFound = 0;
 

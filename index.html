@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<!-- Created by 11Hopem -->
+<!-- Copyright (c) 2026 11hopem. All rights reserved. -->
+<!-- Licensed under 11Hopem Proprietary License. -->
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fit Queen Club • Kadınlara Özel Spor &amp; Yaşam Kulübü (Ereğli / Konya)</title>
+  <meta name="description" content="Fit Queen Club Ereğli / Konya kadınlara özel Reformer Pilates, Spinning, Zumba ve akıllı QR turnike geçiş sistemi.">
+  <link rel="icon" type="image/svg+xml" href="public/favicon.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="brand-wrapper" onclick="switchTab('vitrin')">
+      <img src="public/logo.svg" alt="Fit Queen Club Logo" class="brand-logo">
+      <div class="brand-text">
+        <h1>FIT QUEEN CLUB</h1>
+        <p>Kadınlara Özel • Ereğli / Konya</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs">
+      <button class="nav-tab-btn active" data-tab="vitrin">👑 Kulüp Vitrini</button>
+      <button class="nav-tab-btn" data-tab="portal">📱 Üye Portalı</button>
+      <button class="nav-tab-btn admin-tab" data-tab="admin">💻 Resepsiyon &amp; Yönetici</button>
+      <button class="nav-tab-btn" data-tab="gate">🚪 Kapı QR</button>
+    </nav>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-content">
+
+    <!-- TAB 1: KULÜP VİTRİNİ & LANDING PAGE -->
+    <section id="pane-vitrin" class="tab-pane active">
+      <div class="hero-box">
+        <div class="hero-text">
+          <span class="badge-tag">✨ Sadece Kadınlara Özel • Ereğli'nin En Seçkini</span>
+          <h2 class="hero-title">Kendi Gücünü Keşfet, <span>Kraliçe Gibi Hisset!</span></h2>
+          <p class="hero-desc">
+            Reformer Pilates, yüksek ritimli Spinning, enerjik Zumba seansları ve fonksiyonel kadın fitness istasyonları ile Konya Ereğli'de yepyeni bir spor deneyimi. Akıllı QR turnike sistemimizle sıfır bekleme, tam konfor.
+          </p>
+          <div class="hero-actions">
+            <button class="btn-primary" onclick="switchTab('portal')">
+              📱 Üye Girişi &amp; Kalan Haklarım
+            </button>
+            <a href="https://wa.me/905332922323?text=Merhaba%2C%20Fit%20Queen%20Club%20hakk%C4%B1nda%20bilgi%20ve%20randevu%20almak%20istiyorum." 
+               target="_blank" rel="noopener" class="btn-gold">
+              💬 WhatsApp ile Bilgi Al (İrfan Görgenç)
+            </a>
+            <button class="btn-outline" onclick="switchTab('admin')">
+              💻 Yönetici &amp; Resepsiyon Paneli
+            </button>
+          </div>
+        </div>
+
+        <div class="hero-meta-card">
+          <div class="meta-row">
+            <div class="meta-icon">📍</div>
+            <div class="meta-info">
+              <h4>Konum &amp; Şube</h4>
+              <p>Ereğli / Konya</p>
+            </div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-icon">👤</div>
+            <div class="meta-info">
+              <h4>İşletme Yetkilisi</h4>
+              <p>İrfan Görgenç</p>
+            </div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-icon">📞</div>
+            <div class="meta-info">
+              <h4>İletişim Hattı</h4>
+              <p>0533 292 23 23</p>
+            </div>
+          </div>
+          <div class="meta-row">
+            <div class="meta-icon">📸</div>
+            <div class="meta-info">
+              <h4>Instagram</h4>
+              <p>@fitqueencluberegli</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bento Grid: Özel Stüdyolar -->
+      <h3 style="font-size: 1.6rem; font-weight: 800; margin-bottom: 1.2rem; color: #fff;">
+        Kadın Anatomisine Özel Premium Stüdyolarımız
+      </h3>
+      <div class="bento-grid">
+        <div class="bento-card">
+          <div class="card-icon-badge">🧘‍♀️</div>
+          <h3>Reformer Pilates</h3>
+          <p>Kişiye özel yay dirençli makinelerle duruş bozukluklarını düzeltin, sıkılaşın ve omurga sağlığınızı koruyun.</p>
+        </div>
+
+        <div class="bento-card">
+          <div class="card-icon-badge">🚴‍♀️</div>
+          <h3>Spinning &amp; Kardiyo</h3>
+          <p>Müzik ve neon ışıklar eşliğinde yüksek tempolu grup bisiklet seanslarıyla tek derste 600+ kalori yakın.</p>
+        </div>
+
+        <div class="bento-card">
+          <div class="card-icon-badge">💃</div>
+          <h3>Zumba Dans Seansları</h3>
+          <p>Eğlenceli Latin ritimleri eşliğinde kadın eğitmenlerimizle enerjinizi yükselten dinamik yağ yakım programı.</p>
+        </div>
+
+        <div class="bento-card">
+          <div class="card-icon-badge">🏋️‍♀️</div>
+          <h3>Fonksiyonel Fitness</h3>
+          <p>Kadın sporcular için özel seçilmiş ağırlık parkurları, kardiyo bantları ve esneme alanları.</p>
+        </div>
+      </div>
+
+      <!-- 1 Gün Ücretsiz Deneme / Tanışma Formu -->
+      <div style="background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 2.5rem; max-width: 650px; margin: 0 auto;">
+        <h3 style="font-size: 1.5rem; font-weight: 800; margin-bottom: 0.5rem; color: #fff;">
+          🎁 1 Gün Ücretsiz Deneme Seansı Randevusu
+        </h3>
+        <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+          Kulübümüzü yakından tanımak ve uzman kadın eğitmenlerimiz eşliğinde ücretsiz deneme antrenmanı yapmak için formu doldurun.
+        </p>
+
+        <form id="visitorForm">
+          <div class="form-group">
+            <label>Adınız ve Soyadınız</label>
+            <input type="text" id="visitorName" class="form-input" placeholder="Örn: Selin Aydın" required>
+          </div>
+          <div class="form-group">
+            <label>Cep Telefonu Numaranız</label>
+            <input type="tel" id="visitorPhone" class="form-input" placeholder="05XX XXX XX XX" required>
+          </div>
+          <div class="form-group">
+            <label>İlgilendiğiniz Branş (Opsiyonel)</label>
+            <input type="text" id="visitorNote" class="form-input" placeholder="Örn: Reformer Pilates veya Spinning">
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 14px;">
+            Randevu Oluştur &amp; Resepsiyona Bildir ✨
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: ÜYE PORTALI (GİRİŞ, KALAN HAK, GEÇMİŞ GİRİŞLER, QR) -->
+    <section id="pane-portal" class="tab-pane">
+      <!-- Login Box (Oturum açılmadığında görünür) -->
+      <div id="memberLoginBox" style="max-width: 500px; margin: 2rem auto; background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 2.5rem; box-shadow: var(--shadow-glow);">
+        <div style="text-align: center; margin-bottom: 1.8rem;">
+          <img src="public/logo.svg" alt="Fit Queen Club" style="width: 60px; height: 60px; margin-bottom: 0.8rem;">
+          <h2 style="font-size: 1.6rem; font-weight: 800; color: #fff;">Fit Queen Üye Portalı</h2>
+          <p style="font-size: 0.88rem; color: var(--text-muted);">Telefon numaranız ile anında giriş yapıp kalan haklarınızı ve geçmişinizi görün.</p>
+        </div>
+
+        <form id="memberLoginForm">
+          <div class="form-group">
+            <label>Kayıtlı Telefon Numaranız</label>
+            <input type="text" id="loginPhoneInput" class="form-input" placeholder="0532 111 22 33" required>
+          </div>
+          <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 13px; font-size: 1rem;">
+            Oturum Aç &amp; Kalan Hakları Gör 🔑
+          </button>
+        </form>
+
+        <div style="margin-top: 1.8rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1.2rem;">
+          <p style="font-size: 0.78rem; text-transform: uppercase; color: var(--champagne-gold); font-weight: 700; margin-bottom: 8px;">
+            Hızlı Test / Demo Üye Girişi:
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <button class="btn-outline demo-user-btn" data-phone="05321112233" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Ayşe Yılmaz (8 Kalan Hak)</span>
+              <small style="color: var(--champagne-gold);">Giriş Yap &rarr;</small>
+            </button>
+            <button class="btn-outline demo-user-btn" data-phone="05334445566" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Zeynep Kaya (14 Kalan Hak)</span>
+              <small style="color: var(--champagne-gold);">Giriş Yap &rarr;</small>
+            </button>
+            <button class="btn-outline demo-user-btn" data-phone="05429990011" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Merve Demir (0 Hak - Tükendi Testi)</span>
+              <small style="color: #f43f5e;">Giriş Yap &rarr;</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Portal Dashboard (Oturum Açıldığında) -->
+      <div id="memberPortalContent" style="display: none;">
+        <div class="portal-container">
+          <!-- Sol Kolon: Üye Kartı & Hak Sayacı & QR Kod -->
+          <div class="member-card">
+            <div class="member-header">
+              <div class="member-user-info">
+                <h2 id="portalMemberName">Ayşe Yılmaz</h2>
+                <p id="portalMemberPhone">0532 111 22 33</p>
+              </div>
+              <span id="portalMemberStatus" class="status-pill active">Aktif Üye</span>
+            </div>
+
+            <!-- Kocaman Kalan Hak Göstergesi -->
+            <div class="credit-gauge-box">
+              <div class="label">Kalan Seans / Ders Hakkınız</div>
+              <div class="credit-big-number" id="portalCreditNumber">8</div>
+              <div class="credit-package-name" id="portalPackageName">12 Seans Reformer Pilates</div>
+              <div style="font-size: 0.78rem; color: var(--text-sub); margin-top: 6px;">
+                Son Geçerlilik: <strong id="portalExpiresAt" style="color: #fff;">30.11.2026</strong>
+              </div>
+            </div>
+
+            <!-- Turnike QR Kodu -->
+            <div style="text-align: center; margin-bottom: 1.5rem;">
+              <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; font-weight: 600;">
+                Turnikeye / Resepsiyona Okutacağınız QR Kod:
+              </p>
+              <div class="qr-container-box" id="portalQrCodeBox">
+                <!-- SVG QR dynamic -->
+              </div>
+            </div>
+
+            <!-- Turnikeden Geçiş Simülatörü -->
+            <button id="btnMemberPass" class="btn-primary" style="width: 100%; justify-content: center; padding: 14px; font-size: 1rem;">
+              🚪 Turnikeden Geç (QR Okut &amp; 1 Hak Düş)
+            </button>
+            <p style="font-size: 0.75rem; text-align: center; color: var(--text-sub); margin-top: 8px;">
+              *Bu butona bastığınızda kapıdaki QR'ı okutmuş sayılırsınız: 1 hak düşer, turnike açılır ve resepsiyona anlık bildirim gider.
+            </p>
+          </div>
+
+          <!-- Sağ Kolon: Ne Zamanlar Geldim? (Attendance Log) -->
+          <div class="attendance-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+              <div>
+                <h3>📅 Ne Zamanlar Geldim?</h3>
+                <p class="subtext">Turnikede QR okuttuğunuz tarih, saat ve kalan hak dökümü</p>
+              </div>
+              <button class="action-btn-sm" onclick="switchTab('portal')" style="padding: 6px 12px;">Yenile 🔄</button>
+            </div>
+
+            <div class="attendance-list" id="portalAttendanceList">
+              <!-- Dynamic Attendance Item Cards -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CANLI RESEPSİYON & YÖNETİCİ EKRANI -->
+    <section id="pane-admin" class="tab-pane">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+        <div>
+          <h2 style="font-size: 1.8rem; font-weight: 800; color: #fff;">
+            Resepsiyon &amp; Canlı Yönetici Masası
+          </h2>
+          <p style="font-size: 0.9rem; color: var(--text-muted);">
+            Yetkili: <strong>İrfan Görgenç (0533 292 23 23)</strong> • Ereğli / Konya Şubesi
+          </p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <div class="live-indicator">
+            <span class="pulsing-dot"></span>
+            <span id="sseStatusText">🟢 Canlı Soket Bağlı</span>
+          </div>
+          <button id="btnManualGateOpen" class="btn-gold" style="padding: 9px 18px; font-size: 0.88rem;">
+            🚪 Kapıyı Manuel Aç (500ms)
+          </button>
+        </div>
+      </div>
+
+      <div class="admin-grid">
+        <!-- Sol Kolon: Canlı Giriş Akışı (Real-time Stream) -->
+        <div class="live-stream-box">
+          <div class="box-header-row">
+            <div>
+              <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">📡 Canlı Turnike &amp; Geçiş Akışı</h3>
+              <p style="font-size: 0.82rem; color: var(--text-sub);">Biri QR okuttuğu an saniyenin onda birinde ekrana düşer</p>
+            </div>
+            <span style="font-size: 0.8rem; color: var(--champagne-gold); font-weight: 700;">Sesli Zil Aktif 🔔</span>
+          </div>
+
+          <div class="stream-cards-list" id="liveStreamCards">
+            <!-- Dynamic Real-Time Cards -->
+            <div class="live-event-card granted">
+              <div class="live-card-icon">✅</div>
+              <div class="live-card-body" style="flex: 1;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <h4>Ayşe Yılmaz Giriş Yaptı</h4>
+                  <span style="font-size: 0.75rem; font-weight: 700; color: #10b981;">Geçiş Onaylandı</span>
+                </div>
+                <p>12 Seans Reformer Pilates • 1 Hak Düşüldü</p>
+                <div class="live-card-time">🕒 Az Önce • Kalan Hak: 8 Seans</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sağ Kolon: Üyeler & Ekstra Hak Tanımlama -->
+        <div class="admin-ctrl-box">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+            <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">👥 Üye &amp; Hak Yönetimi</h3>
+            <span style="font-size: 0.85rem; color: var(--text-sub);">
+              Aktif: <strong id="activeMemberCount" style="color: var(--neon-emerald);">5</strong> Üye
+            </span>
+          </div>
+
+          <div class="members-table-wrapper">
+            <table class="custom-table">
+              <thead>
+                <tr>
+                  <th>Üye</th>
+                  <th>Paket</th>
+                  <th>Kalan Hak</th>
+                  <th>İşlem</th>
+                </tr>
+              </thead>
+              <tbody id="adminMembersTbody">
+                <!-- Dynamic Member Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: KAPI TURNİKE EKRANI (KIOSK MODU) -->
+    <section id="pane-gate" class="tab-pane">
+      <div style="max-width: 600px; margin: 1rem auto; background: var(--bg-card); border: 2px solid var(--border-gold); border-radius: var(--radius-lg); padding: 3rem 2rem; text-align: center; box-shadow: var(--shadow-gold);">
+        <img src="public/logo.svg" alt="Fit Queen Club" style="width: 80px; height: 80px; margin-bottom: 1rem;">
+        <h2 style="font-size: 2rem; font-weight: 900; color: #fff; margin-bottom: 0.4rem;">FIT QUEEN CLUB</h2>
+        <p style="font-size: 0.95rem; color: var(--champagne-gold); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 2rem;">
+          Akıllı QR Turnike Geçiş Noktası • Turnike 1
+        </p>
+
+        <!-- Kapıdaki QR Kod -->
+        <div class="qr-container-box" style="width: 240px; height: 240px; margin-bottom: 1.5rem;">
+          <svg viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+            <rect width="21" height="21" fill="#ffffff"/>
+            <rect x="1" y="1" width="7" height="7" fill="#000" rx="1.5" />
+            <rect x="2" y="2" width="5" height="5" fill="#fff" rx="1" />
+            <rect x="3" y="3" width="3" height="3" fill="#000" rx="0.5" />
+            <rect x="13" y="1" width="7" height="7" fill="#000" rx="1.5" />
+            <rect x="14" y="2" width="5" height="5" fill="#fff" rx="1" />
+            <rect x="15" y="3" width="3" height="3" fill="#000" rx="0.5" />
+            <rect x="1" y="13" width="7" height="7" fill="#000" rx="1.5" />
+            <rect x="2" y="14" width="5" height="5" fill="#fff" rx="1" />
+            <rect x="3" y="15" width="3" height="3" fill="#000" rx="0.5" />
+            <rect x="9" y="3" width="3" height="2" fill="#0f0717" />
+            <rect x="9" y="7" width="2" height="3" fill="#0f0717" />
+            <rect x="5" y="9" width="3" height="2" fill="#0f0717" />
+            <rect x="13" y="10" width="4" height="2" fill="#0f0717" />
+            <rect x="10" y="14" width="3" height="3" fill="#0f0717" />
+            <rect x="15" y="15" width="3" height="2" fill="#0f0717" />
+          </svg>
+        </div>
+
+        <p style="font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem;">
+          📲 Telefonunuzun Kamerasıyla QR Kodu Okutun
+        </p>
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 2rem;">
+          Giriş yaptığınızda sistem otomatik olarak seans hakkınızdan 1 adet düşer ve turnikeyi açar.
+        </p>
+
+        <div style="background: rgba(10, 4, 16, 0.7); border: 1px solid var(--border-glass); border-radius: var(--radius-md); padding: 1.2rem; text-align: left;">
+          <h4 style="font-size: 0.92rem; font-weight: 800; color: var(--champagne-gold); margin-bottom: 6px;">
+            🚨 Kayıtsız Misafir misiniz?
+          </h4>
+          <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">
+            QR okuttuğunuzda resepsiyon görevlimiz anında bilgilendirilir. Sizi kapıda güler yüzle karşılayacağız.
+          </p>
+          <button class="btn-outline" onclick="switchTab('vitrin')" style="width: 100%; justify-content: center; font-size: 0.85rem; padding: 10px;">
+            1 Gün Ücretsiz Deneme Kaydı Yap &rarr;
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: YÖNETİCİ EKSTRA HAK TANIMLAMA -->
+  <div id="topupModalOverlay" class="modal-overlay">
+    <div class="modal-dialog">
+      <button class="modal-close-btn" id="topupModalClose">&times;</button>
+      <h3 id="topupMemberTitle">Ekstra Hak Tanımla</h3>
+      <p id="topupMemberCurrent" style="font-size: 0.88rem; color: var(--champagne-gold); margin-bottom: 1.5rem;"></p>
+
+      <div class="form-group">
+        <label>Tanımlanacak Seans / Ders Sayısı</label>
+        <input type="number" id="topupCountInput" class="form-input" min="1" max="100" value="5">
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-bottom: 1.2rem;">
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="1">+1 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="3">+3 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="5">+5 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="10">+10 Hak</button>
+      </div>
+
+      <div class="form-group">
+        <label>Açıklama / Not</label>
+        <input type="text" id="topupNoteInput" class="form-input" placeholder="Örn: Telafi dersi veya hediye seans" value="Yönetici Ekstra Hak Tanımladı">
+      </div>
+
+      <button id="btnSubmitTopup" class="btn-gold" style="width: 100%; justify-content: center; padding: 12px;">
+        Hakları Tanımla &amp; Kaydet 💎
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Box -->
+  <div id="toastNotice" class="toast-notice"></div>
+
+  <!-- Footer -->
+  <footer class="footer-wrap">
+    <p>
+      <strong>Fit Queen Club</strong> • Kadınlara Özel Spor &amp; Yaşam Kulübü<br>
+      Ereğli / Konya • İşletme Yetkilisi: <strong>İrfan Görgenç (0533 292 23 23)</strong><br>
+      Instagram: <a href="https://www.instagram.com/fitqueencluberegli/" target="_blank" rel="noopener">@fitqueencluberegli</a>
+    </p>
+    <p style="margin-top: 12px; font-size: 0.78rem; opacity: 0.6;">
+      Powered by <strong>11Hopem Software Turnike &amp; Access Control Engine</strong> • Created by 11Hopem
+    </p>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

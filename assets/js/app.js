@@ -1,0 +1,635 @@
+/**
+ * Created by 11Hopem
+ * Copyright (c) 2026 11hopem. All rights reserved.
+ * Licensed under 11Hopem Proprietary License.
+ */
+
+// Audio Synthesizer for Real-Time Chime (Zero External Asset)
+class AudioNotifier {
+  constructor() {
+    this.ctx = null;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (AudioContext) {
+        this.ctx = new AudioContext();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playSuccessChime() {
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gainNode = this.ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'triangle';
+
+      osc1.frequency.setValueAtTime(587.33, now); // D5
+      osc1.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
+
+      osc2.frequency.setValueAtTime(880, now + 0.15);
+      osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.35); // D6
+
+      gainNode.gain.setValueAtTime(0.3, now);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+
+      osc1.connect(gainNode);
+      osc2.connect(gainNode);
+      gainNode.connect(this.ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now + 0.15);
+      osc1.stop(now + 0.4);
+      osc2.stop(now + 0.8);
+    } catch (e) {
+      console.warn('Audio chime skipped:', e);
+    }
+  }
+
+  playWarningChime() {
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gainNode = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(329.63, now); // E4
+      osc.frequency.setValueAtTime(261.63, now + 0.2); // C4
+
+      gainNode.gain.setValueAtTime(0.3, now);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+      osc.connect(gainNode);
+      gainNode.connect(this.ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.6);
+    } catch (e) {
+      console.warn('Audio warning skipped:', e);
+    }
+  }
+}
+
+const audioNotifier = new AudioNotifier();
+
+// Global App State
+const state = {
+  activeTab: 'vitrin',
+  currentMember: null,
+  sseSource: null,
+  adminMembers: [],
+  selectedMemberForTopup: null
+};
+
+// Simple Vector SVG QR Generator
+function generateSvgQr(contentString) {
+  const hash = Math.abs(
+    contentString.split('').reduce((acc, char) => (acc << 5) - acc + char.charCodeAt(0), 0)
+  );
+  const size = 21;
+  const rects = [];
+
+  // Corner finders
+  function addFinder(x, y) {
+    rects.push(`<rect x="${x}" y="${y}" width="7" height="7" fill="#000" rx="1.5" />`);
+    rects.push(`<rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff" rx="1" />`);
+    rects.push(`<rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#000" rx="0.5" />`);
+  }
+
+  addFinder(1, 1);
+  addFinder(13, 1);
+  addFinder(1, 13);
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if ((r < 8 && c < 8) || (r < 8 && c >= 13) || (r >= 13 && c < 8)) {
+        continue;
+      }
+      const val = (hash * (r + 1) * (c + 1) + (r ^ c)) % 7;
+      if (val === 1 || val === 3 || val === 5) {
+        rects.push(`<rect x="${c}" y="${r}" width="0.9" height="0.9" fill="#0f0717" rx="0.2"/>`);
+      }
+    }
+  }
+
+  return `
+    <svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <rect width="${size}" height="${size}" fill="#ffffff"/>
+      ${rects.join('')}
+    </svg>
+  `;
+}
+
+// Toast helper
+function showToast(title, desc = '', isSuccess = true) {
+  const toast = document.getElementById('toastNotice');
+  if (!toast) return;
+  const icon = isSuccess ? '✅' : '⚠️';
+  toast.innerHTML = `
+    <span style="font-size: 1.4rem;">${icon}</span>
+    <div>
+      <h5 style="font-size: 0.95rem; font-weight: 800; color: #fff;">${title}</h5>
+      <p style="font-size: 0.8rem; color: #cbd5e1;">${desc}</p>
+    </div>
+  `;
+  toast.classList.add('show');
+  setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3800);
+}
+
+// Date formatter
+function formatDateTime(timestamp) {
+  const d = new Date(timestamp);
+  return d.toLocaleDateString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+// Tab Switching
+function switchTab(tabId) {
+  state.activeTab = tabId;
+  document.querySelectorAll('.tab-pane').forEach((pane) => {
+    pane.classList.remove('active');
+  });
+  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    btn.classList.remove('active');
+  });
+
+  const activePane = document.getElementById(`pane-${tabId}`);
+  if (activePane) activePane.classList.add('active');
+
+  const activeBtn = document.querySelector(`[data-tab="${tabId}"]`);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (tabId === 'admin') {
+    loadAdminMembers();
+  }
+}
+
+// Member Login
+async function loginMember(phoneOrCode) {
+  try {
+    const res = await fetch('/api/auth/member-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: phoneOrCode })
+    });
+    const data = await res.json();
+    if (!data.success) {
+      showToast('Giriş Başarısız', data.message || 'Üye bulunamadı', false);
+      return;
+    }
+
+    state.currentMember = data.member;
+    renderMemberPortal(data.member, data.attendanceHistory);
+    switchTab('portal');
+    showToast('Hoş Geldiniz', `${data.member.fullName} oturumu açıldı.`);
+  } catch (err) {
+    showToast('Hata', 'Giriş yapılamadı: ' + err.message, false);
+  }
+}
+
+// Render Member Portal View
+function renderMemberPortal(member, attendanceHistory = []) {
+  const portalContainer = document.getElementById('memberPortalContent');
+  const loginBox = document.getElementById('memberLoginBox');
+  if (loginBox) loginBox.style.display = 'none';
+  if (portalContainer) portalContainer.style.display = 'block';
+
+  document.getElementById('portalMemberName').textContent = member.fullName;
+  document.getElementById('portalMemberPhone').textContent = member.phone;
+
+  const statusPill = document.getElementById('portalMemberStatus');
+  if (member.remainingCredits > 0) {
+    statusPill.className = 'status-pill active';
+    statusPill.textContent = 'Aktif Üye';
+  } else {
+    statusPill.className = 'status-pill depleted';
+    statusPill.textContent = 'Hakkı Bitti';
+  }
+
+  // Credit Number
+  const creditNumber = document.getElementById('portalCreditNumber');
+  if (member.packageType === 'UNLIMITED') {
+    creditNumber.textContent = 'VIP Sınırsız';
+    creditNumber.style.fontSize = '2.2rem';
+  } else {
+    creditNumber.textContent = member.remainingCredits;
+    creditNumber.style.fontSize = '3.5rem';
+  }
+
+  document.getElementById('portalPackageName').textContent = member.package;
+  document.getElementById('portalExpiresAt').textContent = new Date(member.expiresAt).toLocaleDateString('tr-TR');
+
+  // QR Box
+  const qrBox = document.getElementById('portalQrCodeBox');
+  qrBox.innerHTML = generateSvgQr(member.qrCode);
+
+  // Attendance History
+  renderAttendanceHistory(attendanceHistory);
+}
+
+// Render Attendance List
+function renderAttendanceHistory(history) {
+  const listContainer = document.getElementById('portalAttendanceList');
+  if (!listContainer) return;
+
+  if (!history || history.length === 0) {
+    listContainer.innerHTML = `
+      <div style="text-align: center; padding: 2rem; color: #94a3b8;">
+        Henüz kayıtlı bir turnike geçişiniz bulunmuyor.
+      </div>
+    `;
+    return;
+  }
+
+  listContainer.innerHTML = history
+    .map(
+      (item) => `
+    <div class="attendance-item">
+      <div class="item-left">
+        <div class="item-icon">🚪</div>
+        <div class="item-desc">
+          <h4>${formatDateTime(item.timestamp)}</h4>
+          <p>${item.note || 'Turnike Girişi'} (${item.gateId})</p>
+        </div>
+      </div>
+      <div class="item-right">
+        <span class="badge-deduct">-${item.deductedCredits} Hak</span>
+        <div class="remain-info">Kalan: ${item.remainingCredits} Hak</div>
+      </div>
+    </div>
+  `
+    )
+    .join('');
+}
+
+// Member triggers Pass directly from phone
+async function triggerMemberPass() {
+  if (!state.currentMember) {
+    showToast('Oturum Yok', 'Lütfen önce giriş yapınız.', false);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/gate/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        qrCode: state.currentMember.qrCode,
+        gateId: 'turnike-1'
+      })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      audioNotifier.playSuccessChime();
+      state.currentMember.remainingCredits = data.remainingCredits;
+      document.getElementById('portalCreditNumber').textContent = data.remainingCredits;
+      showToast('Turnike Açıldı! ✅', `1 Hak Düşüldü. Kalan Seansınız: ${data.remainingCredits}`);
+
+      // Refresh history
+      const histRes = await fetch(`/api/member/${state.currentMember.id}`);
+      const histData = await histRes.json();
+      if (histData.success) {
+        renderAttendanceHistory(histData.attendanceHistory);
+      }
+    } else {
+      audioNotifier.playWarningChime();
+      showToast('Geçiş Reddedildi! ❌', data.message || 'Hakkınız kalmamıştır.', false);
+    }
+  } catch (err) {
+    showToast('Hata', err.message, false);
+  }
+}
+
+// Real-Time SSE Reception Dashboard Stream
+function initRealtimeStream() {
+  if (state.sseSource) {
+    state.sseSource.close();
+  }
+
+  state.sseSource = new EventSource('/api/reception/events');
+
+  state.sseSource.addEventListener('connected', () => {
+    const statusElem = document.getElementById('sseStatusText');
+    if (statusElem) statusElem.textContent = '🟢 Canlı Soket Bağlı';
+  });
+
+  state.sseSource.addEventListener('MEMBER_ENTRY', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'granted',
+      icon: '✅',
+      title: `${data.member.fullName} Giriş Yaptı`,
+      desc: `Paket: ${data.member.package} | 1 Hak Düşüldü`,
+      badge: `Kalan: ${data.remainingCredits} Seans`,
+      time: formatDateTime(data.timestamp)
+    });
+    showToast('Üye Girişi', `${data.member.fullName} turnikeden geçti (Kalan: ${data.remainingCredits})`);
+    loadAdminMembers();
+  });
+
+  state.sseSource.addEventListener('ACCESS_DENIED', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playWarningChime();
+    const name = data.member ? data.member.fullName : 'Kayıtsız Ziyaretçi';
+    prependLiveCard({
+      type: 'denied',
+      icon: '🚨',
+      title: `Geçiş Reddedildi: ${name}`,
+      desc: data.message || 'Yetki bulunamadı veya hak tükendi.',
+      badge: 'Turnike Kilitli',
+      time: formatDateTime(data.timestamp)
+    });
+    showToast('Geçiş Engellendi 🚨', `${name} turnikeden geçemedi: ${data.message}`, false);
+  });
+
+  state.sseSource.addEventListener('CREDIT_UPDATED', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'topup',
+      icon: '💎',
+      title: `Ekstra Hak Eklendi: ${data.member.fullName}`,
+      desc: `+${data.addedCredits} Seans tanımlandı. Yeni toplam: ${data.remainingCredits}`,
+      badge: `+${data.addedCredits} Hak`,
+      time: formatDateTime(data.timestamp)
+    });
+    loadAdminMembers();
+  });
+
+  state.sseSource.addEventListener('MANUAL_GATE_OPEN', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'manual',
+      icon: '🚪',
+      title: 'Manuel Turnike Tetiklendi',
+      desc: `${data.adminName} tarafından 500ms kuru kontak açıldı.`,
+      badge: '500ms Darbe',
+      time: formatDateTime(data.timestamp)
+    });
+  });
+
+  state.sseSource.addEventListener('VISITOR_LEAD', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playWarningChime();
+    prependLiveCard({
+      type: 'topup',
+      icon: '🔔',
+      title: `Kapıda Yeni Misafir!`,
+      desc: `${data.lead.fullName} (${data.lead.phone}) tanışma formu doldurdu.`,
+      badge: 'Potansiyel Üye',
+      time: formatDateTime(data.timestamp)
+    });
+  });
+
+  state.sseSource.onerror = () => {
+    const statusElem = document.getElementById('sseStatusText');
+    if (statusElem) statusElem.textContent = '🟡 Yeniden Bağlanıyor...';
+  };
+}
+
+function prependLiveCard({ type, icon, title, desc, badge, time }) {
+  const container = document.getElementById('liveStreamCards');
+  if (!container) return;
+
+  const card = document.createElement('div');
+  card.className = `live-event-card ${type}`;
+  card.innerHTML = `
+    <div class="live-card-icon">${icon}</div>
+    <div class="live-card-body" style="flex: 1;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h4>${title}</h4>
+        <span style="font-size: 0.75rem; font-weight: 700; color: #f59e0b; background: rgba(245, 158, 11, 0.15); padding: 2px 8px; border-radius: 10px;">${badge}</span>
+      </div>
+      <p>${desc}</p>
+      <div class="live-card-time">🕒 ${time}</div>
+    </div>
+  `;
+
+  container.insertBefore(card, container.firstChild);
+  if (container.children.length > 30) {
+    container.removeChild(container.lastChild);
+  }
+}
+
+// Load Members into Admin Table
+async function loadAdminMembers() {
+  try {
+    const res = await fetch('/api/admin/members');
+    const data = await res.json();
+    if (!data.success) return;
+
+    state.adminMembers = data.members;
+    const countElem = document.getElementById('activeMemberCount');
+    if (countElem) countElem.textContent = data.activeCount;
+
+    const tbody = document.getElementById('adminMembersTbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = data.members
+      .map(
+        (m) => `
+      <tr>
+        <td>
+          <strong style="color: #fff;">${m.fullName}</strong><br>
+          <small style="color: #94a3b8;">${m.phone}</small>
+        </td>
+        <td>
+          <span style="font-size: 0.8rem; color: #ff758c;">${m.package}</span>
+        </td>
+        <td>
+          <strong style="font-size: 1.1rem; color: ${m.remainingCredits > 0 ? '#10b981' : '#f43f5e'};">
+            ${m.packageType === 'UNLIMITED' ? 'Sınırsız' : m.remainingCredits}
+          </strong>
+        </td>
+        <td>
+          <button class="action-btn-sm" onclick="openTopupModal('${m.id}')">+ Hak Ekle</button>
+        </td>
+      </tr>
+    `
+      )
+      .join('');
+  } catch (err) {
+    console.error('Failed to load admin members:', err);
+  }
+}
+
+// Topup Modal Operations
+window.openTopupModal = function (memberId) {
+  const member = state.adminMembers.find((m) => m.id === memberId);
+  if (!member) return;
+  state.selectedMemberForTopup = member;
+
+  document.getElementById('topupMemberTitle').textContent = `${member.fullName} İçin Ekstra Hak Tanımla`;
+  document.getElementById('topupMemberCurrent').textContent = `Mevcut Kalan: ${member.remainingCredits} Seans`;
+  document.getElementById('topupCountInput').value = '5';
+  document.getElementById('topupModalOverlay').classList.add('active');
+};
+
+function closeTopupModal() {
+  document.getElementById('topupModalOverlay').classList.remove('active');
+  state.selectedMemberForTopup = null;
+}
+
+async function submitTopup() {
+  if (!state.selectedMemberForTopup) return;
+  const count = parseInt(document.getElementById('topupCountInput').value, 10);
+  const note = document.getElementById('topupNoteInput').value || 'Yönetici Ekstra Hak Tanımladı';
+
+  if (!count || count <= 0) {
+    alert('Lütfen geçerli bir hak miktarı giriniz.');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/add-credits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId: state.selectedMemberForTopup.id,
+        count,
+        note,
+        adminName: 'İrfan Görgenç'
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Hak Eklendi! 💎', data.message);
+      closeTopupModal();
+      loadAdminMembers();
+    } else {
+      alert(data.message);
+    }
+  } catch (err) {
+    alert('Hata: ' + err.message);
+  }
+}
+
+// Trigger Manual Gate Relay (Admin)
+async function triggerManualRelay() {
+  try {
+    const res = await fetch('/api/admin/trigger-relay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ gateId: 'turnike-1', durationMs: 500, adminName: 'İrfan Görgenç' })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Kapı Açıldı! 🚪', 'Turnike rölesi 500ms süresince tetiklendi.');
+    }
+  } catch (err) {
+    showToast('Hata', err.message, false);
+  }
+}
+
+// Visitor Form Submission
+async function submitVisitorLead(e) {
+  e.preventDefault();
+  const name = document.getElementById('visitorName').value;
+  const phone = document.getElementById('visitorPhone').value;
+  const note = document.getElementById('visitorNote').value;
+
+  try {
+    const res = await fetch('/api/visitor/lead', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: name, phone, note })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Talebiniz Alındı! 👑', 'Resepsiyon görevlimiz sizi kapıda karşılayacaktır.');
+      document.getElementById('visitorForm').reset();
+    }
+  } catch (err) {
+    showToast('Hata', err.message, false);
+  }
+}
+
+// Initialization on DOM Ready
+document.addEventListener('DOMContentLoaded', () => {
+  // Navigation tabs
+  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchTab(btn.getAttribute('data-tab'));
+    });
+  });
+
+  // Login form
+  const loginForm = document.getElementById('memberLoginForm');
+  if (loginForm) {
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('loginPhoneInput').value.trim();
+      if (val) loginMember(val);
+    });
+  }
+
+  // Demo user quick login buttons
+  document.querySelectorAll('.demo-user-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const phone = btn.getAttribute('data-phone');
+      loginMember(phone);
+    });
+  });
+
+  // Member pass button
+  const passBtn = document.getElementById('btnMemberPass');
+  if (passBtn) {
+    passBtn.addEventListener('click', triggerMemberPass);
+  }
+
+  // Admin Manual Gate button
+  const manualGateBtn = document.getElementById('btnManualGateOpen');
+  if (manualGateBtn) {
+    manualGateBtn.addEventListener('click', triggerManualRelay);
+  }
+
+  // Topup modal events
+  const closeBtn = document.getElementById('topupModalClose');
+  if (closeBtn) closeBtn.addEventListener('click', closeTopupModal);
+
+  const submitTopupBtn = document.getElementById('btnSubmitTopup');
+  if (submitTopupBtn) submitTopupBtn.addEventListener('click', submitTopup);
+
+  // Quick increment buttons in modal
+  document.querySelectorAll('.quick-count-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const add = parseInt(btn.getAttribute('data-add'), 10);
+      const input = document.getElementById('topupCountInput');
+      input.value = add;
+    });
+  });
+
+  // Visitor Lead Form
+  const visitorForm = document.getElementById('visitorForm');
+  if (visitorForm) {
+    visitorForm.addEventListener('submit', submitVisitorLead);
+  }
+
+  // Initialize Real-Time SSE
+  initRealtimeStream();
+});

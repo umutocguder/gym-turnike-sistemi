@@ -44,3 +44,36 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   - GitHub Actions: All jobs passed.
   - Release: `v1.0.1` yayında.
 
+---
+
+### [2026-10-12 13:50] - Fit Queen Club (İrfan Görgenç) Trello Panosu, Hak Düşme ve Canlı Soket Mimarisi
+- **Müşteri & Kapsam**: Fit Queen Club (Kadınlara Özel Spor & Yaşam Kulübü, Ereğli / Konya), Yetkili: İrfan Görgenç (`0533 292 23 23`), Alan Adı: `https://www.fitqueenclub.com.tr`.
+- **Trello Entegrasyonu**:
+  - Trello REST API üzerinden `Fit Queen Club (İrfan Görgenç)` panosu oluşturuldu: `https://trello.com/b/5M7Y80vh/fit-queen-club-i%CC%87rfan-g%C3%B6rgen%C3%A7` (Board ID: `6accb8a9f8982e433cfeb314`).
+  - Standart listeler oluşturuldu (`Yapılacaklar`, `Yapılıyor`, `Test / Simülatör`, `Yapıldı`, `Yayında`).
+  - Görev kartları açıldı, kodlama & testler tamamlanarak hepsi `Yapıldı` listesine AI Release notlarıyla taşındı.
+- **Teknik Geliştirmeler**:
+  1. **Hak Düşme Motoru (`src/accessControlEngine.js` & `src/models/memberStore.js`)**:
+     - Turnikede veya mobilden QR okutulduğunda geçerli üyeden otomatik 1 hak düşme (`remainingCredits -= 1`).
+     - Kalan hak 0 veya paket süresi dolmuşsa turnikeyi kilitleme ve uyarı mesajı.
+     - Giriş yapan üyenin saniyesi saniyesine tarih, saat, düşülen hak ve kalan bakiyesini `attendance_logs.json` içerisine kaydetme.
+  2. **Üye Portalı & "Ne Zamanlar Geldim" Dökümü (`index.html`, `assets/js/app.js`)**:
+     - Telefonla giriş yapma, anlık paket detayı, büyük kalan seans sayacı, dinamik SVG QR kod.
+     - Müşterinin ne zaman gelip QR okuttuğunu gösteren kronolojik geçmiş tablosu.
+     - Mobilden tek tıkla turnike geçiş testi butonu.
+  3. **Canlı Soket Resepsiyon Paneli (`src/socketService.js`, `src/server.js`)**:
+     - Server-Sent Events (SSE) ile sub-second gerçek zamanlı akış.
+     - Kapıda biri QR okuttuğu an sesli kristal zil (`Web Audio API`) ile resepsiyona canlı yeşil/kırmızı kart düşmesi.
+     - Yöneticinin tek tıkla üyeye ekstra hak (+1, +3, +5, +10 seans) tanımlayabilmesi (`POST /api/admin/add-credits`).
+     - Acil durum ve misafirler için 500ms manuel turnike açma butonu (`POST /api/admin/trigger-relay`).
+  4. **Web Sitesi Tasarımı & Marka Kimliği**:
+     - Rose Gold, Champagne Gold ve Royal Plum renk paletinde kadın spor kulübü vitrini (Reformer Pilates, Spinning, Zumba, Fitness).
+     - 1 gün ücretsiz deneme randevusu formu (Lead Capture).
+     - Vektörel royal crown & atletik kalkan marka logosu (`assets/logo.svg`, `public/logo.svg`, `public/favicon.svg`).
+  5. **Veri Yedekleme & Vercel Dağıtım Yapısı**:
+     - `src/backupService.js` ve `scripts/backupGymData.js` ile SHA-256 imzalı kriptografik snapshot yedekleme motoru (Kural 17).
+     - `vercel.json` ve `api/index.js` ile Vercel serverless ve özel domain dağıtım uyumluluğu.
+- **Doğrulama & Kalite**:
+  - `npm run lint`: 13 dosya tarandı, **0 hata**.
+  - `npm test`: 4 test süiti, 17/17 test **%100 başarılı (0 fail)**.
+  - `npm run backup`: Snapshot alındı, SHA-256 doğrulandı.
