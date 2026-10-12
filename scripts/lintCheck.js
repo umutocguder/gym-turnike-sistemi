@@ -1,7 +1,7 @@
 /**
- * Created by 11hopem (11 Hopem Software Ltd. Şti.)
+ * Created by 11Hopem
  * Copyright (c) 2026 11hopem. All rights reserved.
- * Licensed under 11 Hopem Software Proprietary License.
+ * Licensed under 11Hopem Proprietary License.
  */
 
 import fs from 'node:fs';
@@ -25,7 +25,7 @@ function checkFile(filePath) {
   const content = fs.readFileSync(filePath, 'utf-8');
 
   // 1. Mandatory Header Check (Rule 9)
-  if (!content.includes('Created by 11hopem')) {
+  if (!content.toLowerCase().includes('created by 11hopem')) {
     console.error(`❌ [Lint Error] Missing mandatory Rule 9 header in: ${relativePath}`);
     errorsFound++;
   }

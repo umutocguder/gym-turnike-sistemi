@@ -1,6 +1,6 @@
 # FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi — Mimari Rehber ve Fikirler
 
-<!-- Created by 11hopem (11 Hopem Software Ltd. Şti.) -->
+<!-- Created by 11Hopem -->
 
 Bu doküman; kapıya yapıştırılan QR kod ile spor salonu turnike geçişinin, üye aidat kontrolünün, donanım tetiklemesinin ve anlık misafir yakalamanın nasıl çalıştığını, mimari seçeneklerini ve en doğru uygulama stratejilerini açıklar.
 

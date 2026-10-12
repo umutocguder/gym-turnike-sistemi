@@ -40,7 +40,7 @@ Bu doküman, FitPass Spor Salonu Akıllı QR Geçiş, Turnike Tetikleme, Canlı 
 
 ## 4. Bağlayıcı Standartlar
 - **Dil:** Kaynak kodları %100 İngilizce, arayüz metinleri Türkçe.
-- **İmza:** Tüm kaynak kodlarının başında `Created by 11hopem (11 Hopem Software Ltd. Şti.)` bloğu yer alacaktır.
+- **İmza:** Tüm kaynak kodlarının başında `Created by 11Hopem` bloğu yer alacaktır.
 - **Test ve Kalite:** Sıfır test edilmemiş kod; `npm test` ile %100 test başarısı.
 - **Linting:** Sıfır lint hatası (`npm run lint`).
 - **Veri Yedekleme:** Canlıya çıkışlarda otomatik snapshot yedekleme motoru (Kural 17).

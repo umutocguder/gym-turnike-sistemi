@@ -1,6 +1,6 @@
 # FitPass — Spor Salonu Turnike & Akıllı QR Geçiş Sistemi
 
-<!-- Created by 11hopem (11 Hopem Software Ltd. Şti.) -->
+<!-- Created by 11Hopem -->
 <p align="center">
   <img src="assets/logo.svg" width="160" alt="FitPass Logo" />
 </p>
@@ -53,5 +53,5 @@ npm test
 ---
 
 ## ⚖️ Telif Hakkı ve Lisans
-Created by **11hopem (11 Hopem Software Ltd. Şti.)**  
+Created by **11Hopem**  
 Copyright (c) 2026 11hopem. All rights reserved.
