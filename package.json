@@ -1,6 +1,6 @@
 {
   "name": "gym-turnike-sistemi",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Spor Salonu Akıllı QR Geçiş, Turnike Tetikleme, Canlı Ziyaretçi ve Üyelik Takip Sistemi",
   "main": "src/index.js",
   "type": "module",
