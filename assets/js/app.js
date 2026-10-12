@@ -84,10 +84,14 @@ class AudioNotifier {
 
 const audioNotifier = new AudioNotifier();
 
-// Global App State
+// Global App State with Token Custody
 const state = {
   activeTab: 'vitrin',
   currentMember: null,
+  memberToken: null,
+  adminToken: null,
+  memberCaptchaToken: null,
+  adminCaptchaToken: null,
   sseSource: null,
   adminMembers: [],
   selectedMemberForTopup: null
@@ -181,32 +185,139 @@ function switchTab(tabId) {
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
-  if (tabId === 'admin') {
-    loadAdminMembers();
+  if (tabId === 'portal') {
+    if (!state.currentMember) {
+      loadMemberCaptcha();
+    }
+  } else if (tabId === 'admin') {
+    if (state.adminToken) {
+      showAdminDashboard();
+      loadAdminMembers();
+    } else {
+      showAdminGatekeeper();
+      loadAdminCaptcha();
+    }
   }
 }
 
-// Member Login
-async function loginMember(phoneOrCode) {
+// ==========================================
+// CAPTCHA Challenge Loaders
+// ==========================================
+async function loadMemberCaptcha() {
+  const container = document.getElementById('memberCaptchaImage');
+  const tokenInput = document.getElementById('loginCaptchaToken');
+  const codeInput = document.getElementById('loginCaptchaInput');
+  if (!container) return;
+
+  try {
+    container.innerHTML = '<span style="font-size: 0.75rem; color: #94a3b8;">Yükleniyor...</span>';
+    const res = await fetch('/api/auth/captcha');
+    const data = await res.json();
+    if (data.token && data.svg) {
+      state.memberCaptchaToken = data.token;
+      if (tokenInput) tokenInput.value = data.token;
+      container.innerHTML = data.svg;
+      if (codeInput) codeInput.value = '';
+    }
+  } catch (err) {
+    container.innerHTML = '<span style="color:#f43f5e; font-size:0.75rem;">Yüklenemedi</span>';
+  }
+}
+
+async function loadAdminCaptcha() {
+  const container = document.getElementById('adminCaptchaImage');
+  const tokenInput = document.getElementById('adminCaptchaToken');
+  const codeInput = document.getElementById('adminCaptchaInput');
+  if (!container) return;
+
+  try {
+    container.innerHTML = '<span style="font-size: 0.75rem; color: #94a3b8;">Yükleniyor...</span>';
+    const res = await fetch('/api/auth/captcha');
+    const data = await res.json();
+    if (data.token && data.svg) {
+      state.adminCaptchaToken = data.token;
+      if (tokenInput) tokenInput.value = data.token;
+      container.innerHTML = data.svg;
+      if (codeInput) codeInput.value = '';
+    }
+  } catch (err) {
+    container.innerHTML = '<span style="color:#f43f5e; font-size:0.75rem;">Yüklenemedi</span>';
+  }
+}
+
+// ==========================================
+// Member Authentication & Portal
+// ==========================================
+async function submitMemberLogin(phone, password, captchaCode) {
+  const honeypot = (document.getElementById('loginMemberHoneypot')?.value || '').trim();
+  const noticeBox = document.getElementById('memberLockoutNotice');
+  if (noticeBox) noticeBox.style.display = 'none';
+
   try {
     const res = await fetch('/api/auth/member-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: phoneOrCode })
+      body: JSON.stringify({
+        phone,
+        password,
+        captchaToken: state.memberCaptchaToken,
+        captchaCode,
+        honeypot
+      })
     });
+
     const data = await res.json();
-    if (!data.success) {
-      showToast('Giriş Başarısız', data.message || 'Üye bulunamadı', false);
+
+    if (res.status === 429) {
+      if (noticeBox) {
+        noticeBox.textContent = `🛑 ${data.message}`;
+        noticeBox.style.display = 'block';
+      }
+      showToast('Giriş Sınırı Aşıldı', data.message, false);
+      loadMemberCaptcha();
       return;
     }
 
+    if (!data.success) {
+      if (noticeBox && data.remainingAttempts !== undefined) {
+        noticeBox.textContent = `⚠️ ${data.message} (Kalan hak: ${data.remainingAttempts})`;
+        noticeBox.style.display = 'block';
+      }
+      showToast('Giriş Başarısız', data.message || 'Bilgiler uyuşmuyor.', false);
+      loadMemberCaptcha();
+      return;
+    }
+
+    // Success
     state.currentMember = data.member;
+    state.memberToken = data.token;
     renderMemberPortal(data.member, data.attendanceHistory);
     switchTab('portal');
     showToast('Hoş Geldiniz', `${data.member.fullName} oturumu açıldı.`);
   } catch (err) {
     showToast('Hata', 'Giriş yapılamadı: ' + err.message, false);
+    loadMemberCaptcha();
   }
+}
+
+function logoutMember() {
+  if (state.memberToken) {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${state.memberToken}` }
+    }).catch(() => {});
+  }
+
+  state.currentMember = null;
+  state.memberToken = null;
+
+  const loginBox = document.getElementById('memberLoginBox');
+  const portalContent = document.getElementById('memberPortalContent');
+  if (loginBox) loginBox.style.display = 'block';
+  if (portalContent) portalContent.style.display = 'none';
+
+  loadMemberCaptcha();
+  showToast('Oturum Kapatıldı', 'Üye portalından güvenli çıkış yapıldı.');
 }
 
 // Render Member Portal View
@@ -323,123 +434,107 @@ async function triggerMemberPass() {
   }
 }
 
-// Real-Time SSE Reception Dashboard Stream
-function initRealtimeStream() {
-  if (state.sseSource) {
-    state.sseSource.close();
-  }
-
-  state.sseSource = new EventSource('/api/reception/events');
-
-  state.sseSource.addEventListener('connected', () => {
-    const statusElem = document.getElementById('sseStatusText');
-    if (statusElem) statusElem.textContent = '🟢 Canlı Soket Bağlı';
-  });
-
-  state.sseSource.addEventListener('MEMBER_ENTRY', (e) => {
-    const data = JSON.parse(e.data);
-    audioNotifier.playSuccessChime();
-    prependLiveCard({
-      type: 'granted',
-      icon: '✅',
-      title: `${data.member.fullName} Giriş Yaptı`,
-      desc: `Paket: ${data.member.package} | 1 Hak Düşüldü`,
-      badge: `Kalan: ${data.remainingCredits} Seans`,
-      time: formatDateTime(data.timestamp)
-    });
-    showToast('Üye Girişi', `${data.member.fullName} turnikeden geçti (Kalan: ${data.remainingCredits})`);
-    loadAdminMembers();
-  });
-
-  state.sseSource.addEventListener('ACCESS_DENIED', (e) => {
-    const data = JSON.parse(e.data);
-    audioNotifier.playWarningChime();
-    const name = data.member ? data.member.fullName : 'Kayıtsız Ziyaretçi';
-    prependLiveCard({
-      type: 'denied',
-      icon: '🚨',
-      title: `Geçiş Reddedildi: ${name}`,
-      desc: data.message || 'Yetki bulunamadı veya hak tükendi.',
-      badge: 'Turnike Kilitli',
-      time: formatDateTime(data.timestamp)
-    });
-    showToast('Geçiş Engellendi 🚨', `${name} turnikeden geçemedi: ${data.message}`, false);
-  });
-
-  state.sseSource.addEventListener('CREDIT_UPDATED', (e) => {
-    const data = JSON.parse(e.data);
-    audioNotifier.playSuccessChime();
-    prependLiveCard({
-      type: 'topup',
-      icon: '💎',
-      title: `Ekstra Hak Eklendi: ${data.member.fullName}`,
-      desc: `+${data.addedCredits} Seans tanımlandı. Yeni toplam: ${data.remainingCredits}`,
-      badge: `+${data.addedCredits} Hak`,
-      time: formatDateTime(data.timestamp)
-    });
-    loadAdminMembers();
-  });
-
-  state.sseSource.addEventListener('MANUAL_GATE_OPEN', (e) => {
-    const data = JSON.parse(e.data);
-    audioNotifier.playSuccessChime();
-    prependLiveCard({
-      type: 'manual',
-      icon: '🚪',
-      title: 'Manuel Turnike Tetiklendi',
-      desc: `${data.adminName} tarafından 500ms kuru kontak açıldı.`,
-      badge: '500ms Darbe',
-      time: formatDateTime(data.timestamp)
-    });
-  });
-
-  state.sseSource.addEventListener('VISITOR_LEAD', (e) => {
-    const data = JSON.parse(e.data);
-    audioNotifier.playWarningChime();
-    prependLiveCard({
-      type: 'topup',
-      icon: '🔔',
-      title: `Kapıda Yeni Misafir!`,
-      desc: `${data.lead.fullName} (${data.lead.phone}) tanışma formu doldurdu.`,
-      badge: 'Potansiyel Üye',
-      time: formatDateTime(data.timestamp)
-    });
-  });
-
-  state.sseSource.onerror = () => {
-    const statusElem = document.getElementById('sseStatusText');
-    if (statusElem) statusElem.textContent = '🟡 Yeniden Bağlanıyor...';
-  };
+// ==========================================
+// Admin Authentication & Views
+// ==========================================
+function showAdminGatekeeper() {
+  const authBox = document.getElementById('adminAuthBox');
+  const dashView = document.getElementById('adminDashboardView');
+  if (authBox) authBox.style.display = 'block';
+  if (dashView) dashView.style.display = 'none';
 }
 
-function prependLiveCard({ type, icon, title, desc, badge, time }) {
-  const container = document.getElementById('liveStreamCards');
-  if (!container) return;
-
-  const card = document.createElement('div');
-  card.className = `live-event-card ${type}`;
-  card.innerHTML = `
-    <div class="live-card-icon">${icon}</div>
-    <div class="live-card-body" style="flex: 1;">
-      <div style="display: flex; justify-content: space-between; align-items: center;">
-        <h4>${title}</h4>
-        <span style="font-size: 0.75rem; font-weight: 700; color: #f59e0b; background: rgba(245, 158, 11, 0.15); padding: 2px 8px; border-radius: 10px;">${badge}</span>
-      </div>
-      <p>${desc}</p>
-      <div class="live-card-time">🕒 ${time}</div>
-    </div>
-  `;
-
-  container.insertBefore(card, container.firstChild);
-  if (container.children.length > 30) {
-    container.removeChild(container.lastChild);
-  }
+function showAdminDashboard() {
+  const authBox = document.getElementById('adminAuthBox');
+  const dashView = document.getElementById('adminDashboardView');
+  if (authBox) authBox.style.display = 'none';
+  if (dashView) dashView.style.display = 'block';
 }
 
-// Load Members into Admin Table
-async function loadAdminMembers() {
+async function submitAdminLogin(phone, password, captchaCode) {
+  const honeypot = (document.getElementById('adminHoneypot')?.value || '').trim();
+  const noticeBox = document.getElementById('adminLockoutNotice');
+  if (noticeBox) noticeBox.style.display = 'none';
+
   try {
-    const res = await fetch('/api/admin/members');
+    const res = await fetch('/api/auth/admin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone,
+        password,
+        captchaToken: state.adminCaptchaToken,
+        captchaCode,
+        honeypot
+      })
+    });
+
+    const data = await res.json();
+
+    if (res.status === 429) {
+      if (noticeBox) {
+        noticeBox.textContent = `🛑 ${data.message}`;
+        noticeBox.style.display = 'block';
+      }
+      showToast('Yönetici Kilidi Devrede', data.message, false);
+      loadAdminCaptcha();
+      return;
+    }
+
+    if (!data.success) {
+      if (noticeBox && data.remainingAttempts !== undefined) {
+        noticeBox.textContent = `⚠️ ${data.message} (Kalan hak: ${data.remainingAttempts})`;
+        noticeBox.style.display = 'block';
+      }
+      showToast('Yönetici Girişi Başarısız', data.message || 'Yetki doğrulanamadı.', false);
+      loadAdminCaptcha();
+      return;
+    }
+
+    // Success
+    state.adminToken = data.token;
+    showAdminDashboard();
+    loadAdminMembers();
+    showToast('Yönetici Doğrulandı 👑', `Sayın ${data.admin.fullName}, hoş geldiniz.`);
+  } catch (err) {
+    showToast('Hata', 'Yönetici girişi yapılamadı: ' + err.message, false);
+    loadAdminCaptcha();
+  }
+}
+
+function logoutAdmin() {
+  if (state.adminToken) {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${state.adminToken}` }
+    }).catch(() => {});
+  }
+
+  state.adminToken = null;
+  showAdminGatekeeper();
+  loadAdminCaptcha();
+  showToast('Yönetici Çıkışı', 'Yönetici oturumu güvenle kapatıldı.');
+}
+
+// Load Members into Admin Table (Protected)
+async function loadAdminMembers() {
+  if (!state.adminToken) {
+    showAdminGatekeeper();
+    loadAdminCaptcha();
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/members', {
+      headers: { Authorization: `Bearer ${state.adminToken}` }
+    });
+
+    if (res.status === 401) {
+      logoutAdmin();
+      showToast('Oturum Süresi Doldu', 'Lütfen tekrar yönetici girişi yapınız.', false);
+      return;
+    }
+
     const data = await res.json();
     if (!data.success) return;
 
@@ -478,7 +573,7 @@ async function loadAdminMembers() {
   }
 }
 
-// Topup Modal Operations
+// Topup Modal Operations (Protected)
 window.openTopupModal = function (memberId) {
   const member = state.adminMembers.find((m) => m.id === memberId);
   if (!member) return;
@@ -497,6 +592,11 @@ function closeTopupModal() {
 
 async function submitTopup() {
   if (!state.selectedMemberForTopup) return;
+  if (!state.adminToken) {
+    showToast('Yetkisiz İşlem', 'Yönetici oturumu gereklidir.', false);
+    return;
+  }
+
   const count = parseInt(document.getElementById('topupCountInput').value, 10);
   const note = document.getElementById('topupNoteInput').value || 'Yönetici Ekstra Hak Tanımladı';
 
@@ -508,7 +608,10 @@ async function submitTopup() {
   try {
     const res = await fetch('/api/admin/add-credits', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.adminToken}`
+      },
       body: JSON.stringify({
         memberId: state.selectedMemberForTopup.id,
         count,
@@ -516,6 +619,13 @@ async function submitTopup() {
         adminName: 'İrfan Görgenç'
       })
     });
+
+    if (res.status === 401) {
+      logoutAdmin();
+      showToast('Oturum Süresi Doldu', 'Lütfen tekrar yönetici girişi yapınız.', false);
+      return;
+    }
+
     const data = await res.json();
     if (data.success) {
       showToast('Hak Eklendi! 💎', data.message);
@@ -529,14 +639,29 @@ async function submitTopup() {
   }
 }
 
-// Trigger Manual Gate Relay (Admin)
+// Trigger Manual Gate Relay (Admin - Protected)
 async function triggerManualRelay() {
+  if (!state.adminToken) {
+    showToast('Yetkisiz İşlem', 'Yönetici oturumu açılmalıdır.', false);
+    return;
+  }
+
   try {
     const res = await fetch('/api/admin/trigger-relay', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.adminToken}`
+      },
       body: JSON.stringify({ gateId: 'turnike-1', durationMs: 500, adminName: 'İrfan Görgenç' })
     });
+
+    if (res.status === 401) {
+      logoutAdmin();
+      showToast('Oturum Süresi Doldu', 'Yeniden giriş yapınız.', false);
+      return;
+    }
+
     const data = await res.json();
     if (data.success) {
       showToast('Kapı Açıldı! 🚪', 'Turnike rölesi 500ms süresince tetiklendi.');
@@ -546,30 +671,150 @@ async function triggerManualRelay() {
   }
 }
 
-// Visitor Form Submission
+// ==========================================
+// Real-Time SSE Reception Dashboard Stream
+// ==========================================
+function initRealtimeStream() {
+  if (state.sseSource) {
+    state.sseSource.close();
+  }
+
+  state.sseSource = new EventSource('/api/reception/events');
+
+  state.sseSource.addEventListener('connected', () => {
+    const statusElem = document.getElementById('sseStatusText');
+    if (statusElem) statusElem.textContent = '🟢 Canlı Soket Bağlı';
+  });
+
+  state.sseSource.addEventListener('MEMBER_ENTRY', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'granted',
+      icon: '✅',
+      title: `${data.member.fullName} Giriş Yaptı`,
+      desc: `Paket: ${data.member.package} | 1 Hak Düşüldü`,
+      badge: `Kalan: ${data.remainingCredits} Seans`,
+      time: formatDateTime(data.timestamp)
+    });
+    showToast('Üye Girişi', `${data.member.fullName} turnikeden geçti (Kalan: ${data.remainingCredits})`);
+    if (state.adminToken) loadAdminMembers();
+  });
+
+  state.sseSource.addEventListener('ACCESS_DENIED', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playWarningChime();
+    const name = data.member ? data.member.fullName : 'Kayıtsız Ziyaretçi';
+    prependLiveCard({
+      type: 'denied',
+      icon: '🚨',
+      title: `Geçiş Reddedildi: ${name}`,
+      desc: data.message || 'Yetki bulunamadı veya hak tükendi.',
+      badge: 'Turnike Kilitli',
+      time: formatDateTime(data.timestamp)
+    });
+    showToast('Geçiş Engellendi 🚨', `${name} turnikeden geçemedi: ${data.message}`, false);
+  });
+
+  state.sseSource.addEventListener('CREDIT_UPDATED', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'topup',
+      icon: '💎',
+      title: `Ekstra Hak Eklendi: ${data.member.fullName}`,
+      desc: `+${data.addedCredits} Seans tanımlandı. Yeni toplam: ${data.remainingCredits}`,
+      badge: `+${data.addedCredits} Hak`,
+      time: formatDateTime(data.timestamp)
+    });
+    if (state.adminToken) loadAdminMembers();
+  });
+
+  state.sseSource.addEventListener('MANUAL_GATE_OPEN', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playSuccessChime();
+    prependLiveCard({
+      type: 'manual',
+      icon: '🚪',
+      title: 'Manuel Turnike Tetiklendi',
+      desc: `${data.adminName} tarafından 500ms kuru kontak açıldı.`,
+      badge: '500ms Darbe',
+      time: formatDateTime(data.timestamp)
+    });
+  });
+
+  state.sseSource.addEventListener('VISITOR_LEAD', (e) => {
+    const data = JSON.parse(e.data);
+    audioNotifier.playWarningChime();
+    prependLiveCard({
+      type: 'topup',
+      icon: '🔔',
+      title: 'Kapıda Yeni Misafir!',
+      desc: `${data.lead.fullName} (${data.lead.phone}) tanışma formu doldurdu.`,
+      badge: 'Potansiyel Üye',
+      time: formatDateTime(data.timestamp)
+    });
+  });
+
+  state.sseSource.onerror = () => {
+    const statusElem = document.getElementById('sseStatusText');
+    if (statusElem) statusElem.textContent = '🟡 Yeniden Bağlanıyor...';
+  };
+}
+
+function prependLiveCard({ type, icon, title, desc, badge, time }) {
+  const container = document.getElementById('liveStreamCards');
+  if (!container) return;
+
+  const card = document.createElement('div');
+  card.className = `live-event-card ${type}`;
+  card.innerHTML = `
+    <div class="live-card-icon">${icon}</div>
+    <div class="live-card-body" style="flex: 1;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h4>${title}</h4>
+        <span style="font-size: 0.75rem; font-weight: 700; color: #f59e0b; background: rgba(245, 158, 11, 0.15); padding: 2px 8px; border-radius: 10px;">${badge}</span>
+      </div>
+      <p>${desc}</p>
+      <div class="live-card-time">🕒 ${time}</div>
+    </div>
+  `;
+
+  container.insertBefore(card, container.firstChild);
+  if (container.children.length > 30) {
+    container.removeChild(container.lastChild);
+  }
+}
+
+// Visitor Form Submission (with Honeypot)
 async function submitVisitorLead(e) {
   e.preventDefault();
   const name = document.getElementById('visitorName').value;
   const phone = document.getElementById('visitorPhone').value;
   const note = document.getElementById('visitorNote').value;
+  const honeypot = (document.getElementById('visitorHoneypot')?.value || '').trim();
 
   try {
     const res = await fetch('/api/visitor/lead', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fullName: name, phone, note })
+      body: JSON.stringify({ fullName: name, phone, note, honeypot })
     });
     const data = await res.json();
     if (data.success) {
       showToast('Talebiniz Alındı! 👑', 'Resepsiyon görevlimiz sizi kapıda karşılayacaktır.');
       document.getElementById('visitorForm').reset();
+    } else {
+      showToast('Hata', data.message, false);
     }
   } catch (err) {
     showToast('Hata', err.message, false);
   }
 }
 
+// ==========================================
 // Initialization on DOM Ready
+// ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   // Navigation tabs
   document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
@@ -578,23 +823,92 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Login form
-  const loginForm = document.getElementById('memberLoginForm');
-  if (loginForm) {
-    loginForm.addEventListener('submit', (e) => {
+  // Member Login Form
+  const memberLoginForm = document.getElementById('memberLoginForm');
+  if (memberLoginForm) {
+    memberLoginForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const val = document.getElementById('loginPhoneInput').value.trim();
-      if (val) loginMember(val);
+      const phone = document.getElementById('loginPhoneInput').value.trim();
+      const password = document.getElementById('loginPasswordInput').value;
+      const captchaCode = document.getElementById('loginCaptchaInput').value.trim();
+      if (!phone || !password || !captchaCode) {
+        showToast('Eksik Bilgi', 'Telefon, şifre ve güvenlik kodu zorunludur.', false);
+        return;
+      }
+      submitMemberLogin(phone, password, captchaCode);
     });
   }
 
-  // Demo user quick login buttons
+  // Member Captcha Refresh
+  const btnRefreshMemberCaptcha = document.getElementById('btnRefreshMemberCaptcha');
+  if (btnRefreshMemberCaptcha) {
+    btnRefreshMemberCaptcha.addEventListener('click', loadMemberCaptcha);
+  }
+
+  // Member Logout Button
+  const btnMemberLogout = document.getElementById('btnMemberLogout');
+  if (btnMemberLogout) {
+    btnMemberLogout.addEventListener('click', logoutMember);
+  }
+
+  // Demo User Quick Fill Buttons
   document.querySelectorAll('.demo-user-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const phone = btn.getAttribute('data-phone');
-      loginMember(phone);
+      const password = btn.getAttribute('data-password');
+      const phoneInput = document.getElementById('loginPhoneInput');
+      const passInput = document.getElementById('loginPasswordInput');
+      const captchaInput = document.getElementById('loginCaptchaInput');
+
+      if (phoneInput && phone) phoneInput.value = phone;
+      if (passInput && password) passInput.value = password;
+      if (captchaInput) captchaInput.focus();
+      showToast('Demo Bilgileri Dolduruldu', 'Lütfen güvenlik kodunu (CAPTCHA) yazıp giriş yapınız.');
     });
   });
+
+  // Admin Login Form
+  const adminLoginForm = document.getElementById('adminLoginForm');
+  if (adminLoginForm) {
+    adminLoginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const phone = document.getElementById('adminPhoneInput').value.trim();
+      const password = document.getElementById('adminPasswordInput').value;
+      const captchaCode = document.getElementById('adminCaptchaInput').value.trim();
+      if (!phone || !password || !captchaCode) {
+        showToast('Eksik Bilgi', 'Telefon, şifre ve güvenlik kodu zorunludur.', false);
+        return;
+      }
+      submitAdminLogin(phone, password, captchaCode);
+    });
+  }
+
+  // Admin Captcha Refresh
+  const btnRefreshAdminCaptcha = document.getElementById('btnRefreshAdminCaptcha');
+  if (btnRefreshAdminCaptcha) {
+    btnRefreshAdminCaptcha.addEventListener('click', loadAdminCaptcha);
+  }
+
+  // Admin Logout Button
+  const btnAdminLogout = document.getElementById('btnAdminLogout');
+  if (btnAdminLogout) {
+    btnAdminLogout.addEventListener('click', logoutAdmin);
+  }
+
+  // Admin Demo Fill Button
+  const btnFillAdminDemo = document.getElementById('btnFillAdminDemo');
+  if (btnFillAdminDemo) {
+    btnFillAdminDemo.addEventListener('click', () => {
+      const phoneInput = document.getElementById('adminPhoneInput');
+      const passInput = document.getElementById('adminPasswordInput');
+      const captchaInput = document.getElementById('adminCaptchaInput');
+
+      if (phoneInput) phoneInput.value = '05332922323';
+      if (passInput) passInput.value = 'Irfan2026!';
+      if (captchaInput) captchaInput.focus();
+      showToast('İrfan Görgenç Bilgileri Dolduruldu', 'Güvenlik kodunu yazıp oturum açınız.');
+    });
+  }
 
   // Member pass button
   const passBtn = document.getElementById('btnMemberPass');
@@ -629,6 +943,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (visitorForm) {
     visitorForm.addEventListener('submit', submitVisitorLead);
   }
+
+  // Preload initial captchas
+  loadMemberCaptcha();
+  loadAdminCaptcha();
 
   // Initialize Real-Time SSE
   initRealtimeStream();

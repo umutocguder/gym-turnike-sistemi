@@ -126,5 +126,5 @@ Her yedeklemede `data/backups/` altına SHA-256 imzalı snapshot çıkarılır:
 ---
 
 ## ⚖️ Telif Hakkı ve Lisans
-Created by **11Hopem (11 Hopem Software Ltd. Şti.)**  
+Created by **11Hopem**  
 Copyright (c) 2026 11hopem. All rights reserved.

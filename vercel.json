@@ -1,11 +1,6 @@
 {
+  "name": "fitqueen-club",
   "cleanUrls": true,
-  "rewrites": [
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.js"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -155,15 +155,40 @@
         <div style="text-align: center; margin-bottom: 1.8rem;">
           <img src="public/logo.svg" alt="Fit Queen Club" style="width: 60px; height: 60px; margin-bottom: 0.8rem;">
           <h2 style="font-size: 1.6rem; font-weight: 800; color: #fff;">Fit Queen Üye Portalı</h2>
-          <p style="font-size: 0.88rem; color: var(--text-muted);">Telefon numaranız ile anında giriş yapıp kalan haklarınızı ve geçmişinizi görün.</p>
+          <p style="font-size: 0.88rem; color: var(--text-muted);">Telefon numaranız ve şifreniz ile güvenli giriş yapıp kalan haklarınızı ve geçmişinizi görün.</p>
         </div>
 
         <form id="memberLoginForm">
+          <!-- Anti-bot honeypot field -->
+          <input type="text" name="fqcSecurityHoneypot" id="loginMemberHoneypot" style="display:none !important; position:absolute; left:-9999px;" tabindex="-1" autocomplete="off">
+
           <div class="form-group">
-            <label>Kayıtlı Telefon Numaranız</label>
-            <input type="text" id="loginPhoneInput" class="form-input" placeholder="0532 111 22 33" required>
+            <label for="loginPhoneInput">Kayıtlı Telefon Numaranız</label>
+            <input type="text" id="loginPhoneInput" class="form-input" placeholder="0532 111 22 33" required autocomplete="username">
           </div>
-          <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 13px; font-size: 1rem;">
+
+          <div class="form-group">
+            <label for="loginPasswordInput">Üye Parolanız</label>
+            <input type="password" id="loginPasswordInput" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+
+          <div class="form-group">
+            <label>Güvenlik Doğrulaması (CAPTCHA)</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px;">
+              <div id="memberCaptchaImage" style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); padding: 4px; display: inline-flex; min-height: 48px; min-width: 150px; align-items: center; justify-content: center;">
+                <span style="font-size: 0.8rem; color: var(--text-sub);">Yükleniyor...</span>
+              </div>
+              <button type="button" id="btnRefreshMemberCaptcha" class="action-btn-sm" style="padding: 10px 14px;" title="Yeni Güvenlik Kodu İste">
+                🔄 Yenile
+              </button>
+            </div>
+            <input type="text" id="loginCaptchaInput" class="form-input" placeholder="Görseldeki güvenlik kodunu giriniz" maxlength="6" required autocomplete="off">
+            <input type="hidden" id="loginCaptchaToken" value="">
+          </div>
+
+          <div id="memberLockoutNotice" style="display: none; margin-bottom: 1rem; padding: 10px; border-radius: 8px; background: rgba(239,68,68,0.2); border: 1px solid #ef4444; color: #fca5a5; font-size: 0.85rem;"></div>
+
+          <button type="submit" id="btnMemberLoginSubmit" class="btn-primary" style="width: 100%; justify-content: center; padding: 13px; font-size: 1rem;">
             Oturum Aç &amp; Kalan Hakları Gör 🔑
           </button>
         </form>
@@ -173,17 +198,17 @@
             Hızlı Test / Demo Üye Girişi:
           </p>
           <div style="display: flex; flex-direction: column; gap: 6px;">
-            <button class="btn-outline demo-user-btn" data-phone="05321112233" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
-              <span>👤 Ayşe Yılmaz (8 Kalan Hak)</span>
-              <small style="color: var(--champagne-gold);">Giriş Yap &rarr;</small>
+            <button type="button" class="btn-outline demo-user-btn" data-phone="05321112233" data-password="Ayse123!" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Ayşe Yılmaz (8 Kalan Hak • Ayse123!)</span>
+              <small style="color: var(--champagne-gold);">Doldur &rarr;</small>
             </button>
-            <button class="btn-outline demo-user-btn" data-phone="05334445566" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
-              <span>👤 Zeynep Kaya (14 Kalan Hak)</span>
-              <small style="color: var(--champagne-gold);">Giriş Yap &rarr;</small>
+            <button type="button" class="btn-outline demo-user-btn" data-phone="05334445566" data-password="Zeynep123!" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Zeynep Kaya (14 Kalan Hak • Zeynep123!)</span>
+              <small style="color: var(--champagne-gold);">Doldur &rarr;</small>
             </button>
-            <button class="btn-outline demo-user-btn" data-phone="05429990011" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
-              <span>👤 Merve Demir (0 Hak - Tükendi Testi)</span>
-              <small style="color: #f43f5e;">Giriş Yap &rarr;</small>
+            <button type="button" class="btn-outline demo-user-btn" data-phone="05429990011" data-password="Merve123!" style="font-size: 0.82rem; padding: 8px 12px; justify-content: space-between;">
+              <span>👤 Merve Demir (0 Hak - Tükendi Testi • Merve123!)</span>
+              <small style="color: #f43f5e;">Doldur &rarr;</small>
             </button>
           </div>
         </div>
@@ -199,7 +224,12 @@
                 <h2 id="portalMemberName">Ayşe Yılmaz</h2>
                 <p id="portalMemberPhone">0532 111 22 33</p>
               </div>
-              <span id="portalMemberStatus" class="status-pill active">Aktif Üye</span>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <span id="portalMemberStatus" class="status-pill active">Aktif Üye</span>
+                <button type="button" id="btnMemberLogout" class="action-btn-sm" style="background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.4); color: #fca5a5; padding: 6px 12px;">
+                  Çıkış Yap 🔒
+                </button>
+              </div>
             </div>
 
             <!-- Kocaman Kalan Hak Göstergesi -->
@@ -251,76 +281,138 @@
 
     <!-- TAB 3: CANLI RESEPSİYON & YÖNETİCİ EKRANI -->
     <section id="pane-admin" class="tab-pane">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-        <div>
-          <h2 style="font-size: 1.8rem; font-weight: 800; color: #fff;">
-            Resepsiyon &amp; Canlı Yönetici Masası
-          </h2>
-          <p style="font-size: 0.9rem; color: var(--text-muted);">
-            Yetkili: <strong>İrfan Görgenç (0533 292 23 23)</strong> • Ereğli / Konya Şubesi
+      <!-- Admin Login Gatekeeper (Giriş yapılmadığında) -->
+      <div id="adminAuthBox" style="max-width: 520px; margin: 2rem auto; background: var(--bg-card); border: 1px solid var(--border-gold); border-radius: var(--radius-lg); padding: 2.5rem; box-shadow: var(--shadow-gold);">
+        <div style="text-align: center; margin-bottom: 1.8rem;">
+          <img src="public/logo.svg" alt="Fit Queen Club" style="width: 65px; height: 65px; margin-bottom: 0.8rem;">
+          <h2 style="font-size: 1.6rem; font-weight: 800; color: #fff;">Resepsiyon &amp; Yönetici Girişi</h2>
+          <p style="font-size: 0.88rem; color: var(--text-muted);">
+            Yetkili: <strong>İrfan Görgenç</strong> (0533 292 23 23)<br>
+            Lütfen yönetici şifreniz ve güvenlik kodu ile oturum açınız.
           </p>
         </div>
-        <div style="display: flex; gap: 10px; align-items: center;">
-          <div class="live-indicator">
-            <span class="pulsing-dot"></span>
-            <span id="sseStatusText">🟢 Canlı Soket Bağlı</span>
+
+        <form id="adminLoginForm">
+          <!-- Anti-bot honeypot field -->
+          <input type="text" name="fqcSecurityHoneypot" id="adminHoneypot" style="display:none !important; position:absolute; left:-9999px;" tabindex="-1" autocomplete="off">
+
+          <div class="form-group">
+            <label for="adminPhoneInput">Yönetici Telefon Numarası</label>
+            <input type="text" id="adminPhoneInput" class="form-input" value="0533 292 23 23" required autocomplete="username">
           </div>
-          <button id="btnManualGateOpen" class="btn-gold" style="padding: 9px 18px; font-size: 0.88rem;">
-            🚪 Kapıyı Manuel Aç (500ms)
+
+          <div class="form-group">
+            <label for="adminPasswordInput">Yönetici Parolası</label>
+            <input type="password" id="adminPasswordInput" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+
+          <div class="form-group">
+            <label>Güvenlik Doğrulaması (CAPTCHA)</label>
+            <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px;">
+              <div id="adminCaptchaImage" style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 4px; display: inline-flex; min-height: 48px; min-width: 150px; align-items: center; justify-content: center;">
+                <span style="font-size: 0.8rem; color: var(--champagne-gold);">Yükleniyor...</span>
+              </div>
+              <button type="button" id="btnRefreshAdminCaptcha" class="action-btn-sm" style="padding: 10px 14px;" title="Yeni Güvenlik Kodu İste">
+                🔄 Yenile
+              </button>
+            </div>
+            <input type="text" id="adminCaptchaInput" class="form-input" placeholder="Görseldeki güvenlik kodunu giriniz" maxlength="6" required autocomplete="off">
+            <input type="hidden" id="adminCaptchaToken" value="">
+          </div>
+
+          <div id="adminLockoutNotice" style="display: none; margin-bottom: 1rem; padding: 10px; border-radius: 8px; background: rgba(239,68,68,0.2); border: 1px solid #ef4444; color: #fca5a5; font-size: 0.85rem;"></div>
+
+          <button type="submit" id="btnAdminLoginSubmit" class="btn-gold" style="width: 100%; justify-content: center; padding: 13px; font-size: 1rem;">
+            Yönetici Oturumu Aç 🛡️
           </button>
+        </form>
+
+        <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1rem;">
+          <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid var(--border-gold); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.82rem; color: var(--champagne-gold); display: flex; justify-content: space-between; align-items: center;">
+            <span>💡 <strong>Yetkili Bilgisi:</strong> İrfan Görgenç (Şifre: <code>Irfan2026!</code>)</span>
+            <button type="button" id="btnFillAdminDemo" class="action-btn-sm" style="padding: 4px 8px; font-size: 0.75rem;">
+              Doldur &rarr;
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="admin-grid">
-        <!-- Sol Kolon: Canlı Giriş Akışı (Real-time Stream) -->
-        <div class="live-stream-box">
-          <div class="box-header-row">
-            <div>
-              <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">📡 Canlı Turnike &amp; Geçiş Akışı</h3>
-              <p style="font-size: 0.82rem; color: var(--text-sub);">Biri QR okuttuğu an saniyenin onda birinde ekrana düşer</p>
-            </div>
-            <span style="font-size: 0.8rem; color: var(--champagne-gold); font-weight: 700;">Sesli Zil Aktif 🔔</span>
+      <!-- Admin Dashboard View (Yönetici girişi yapıldığında görünür) -->
+      <div id="adminDashboardView" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+          <div>
+            <h2 style="font-size: 1.8rem; font-weight: 800; color: #fff;">
+              Resepsiyon &amp; Canlı Yönetici Masası
+            </h2>
+            <p style="font-size: 0.9rem; color: var(--text-muted);">
+              Yetkili: <strong>İrfan Görgenç (0533 292 23 23)</strong> • Ereğli / Konya Şubesi
+            </p>
           </div>
-
-          <div class="stream-cards-list" id="liveStreamCards">
-            <!-- Dynamic Real-Time Cards -->
-            <div class="live-event-card granted">
-              <div class="live-card-icon">✅</div>
-              <div class="live-card-body" style="flex: 1;">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                  <h4>Ayşe Yılmaz Giriş Yaptı</h4>
-                  <span style="font-size: 0.75rem; font-weight: 700; color: #10b981;">Geçiş Onaylandı</span>
-                </div>
-                <p>12 Seans Reformer Pilates • 1 Hak Düşüldü</p>
-                <div class="live-card-time">🕒 Az Önce • Kalan Hak: 8 Seans</div>
-              </div>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <div class="live-indicator">
+              <span class="pulsing-dot"></span>
+              <span id="sseStatusText">🟢 Canlı Soket Bağlı</span>
             </div>
+            <button id="btnManualGateOpen" class="btn-gold" style="padding: 9px 18px; font-size: 0.88rem;">
+              🚪 Kapıyı Manuel Aç (500ms)
+            </button>
+            <button type="button" id="btnAdminLogout" class="action-btn-sm" style="background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.4); color: #fca5a5; padding: 9px 14px; font-size: 0.85rem;">
+              Çıkış Yap 🔒
+            </button>
           </div>
         </div>
 
-        <!-- Sağ Kolon: Üyeler & Ekstra Hak Tanımlama -->
-        <div class="admin-ctrl-box">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
-            <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">👥 Üye &amp; Hak Yönetimi</h3>
-            <span style="font-size: 0.85rem; color: var(--text-sub);">
-              Aktif: <strong id="activeMemberCount" style="color: var(--neon-emerald);">5</strong> Üye
-            </span>
+        <div class="admin-grid">
+          <!-- Sol Kolon: Canlı Giriş Akışı (Real-time Stream) -->
+          <div class="live-stream-box">
+            <div class="box-header-row">
+              <div>
+                <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">📡 Canlı Turnike &amp; Geçiş Akışı</h3>
+                <p style="font-size: 0.82rem; color: var(--text-sub);">Biri QR okuttuğu an saniyenin onda birinde ekrana düşer</p>
+              </div>
+              <span style="font-size: 0.8rem; color: var(--champagne-gold); font-weight: 700;">Sesli Zil Aktif 🔔</span>
+            </div>
+
+            <div class="stream-cards-list" id="liveStreamCards">
+              <!-- Dynamic Real-Time Cards -->
+              <div class="live-event-card granted">
+                <div class="live-card-icon">✅</div>
+                <div class="live-card-body" style="flex: 1;">
+                  <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h4>Ayşe Yılmaz Giriş Yaptı</h4>
+                    <span style="font-size: 0.75rem; font-weight: 700; color: #10b981;">Geçiş Onaylandı</span>
+                  </div>
+                  <p>12 Seans Reformer Pilates • 1 Hak Düşüldü</p>
+                  <div class="live-card-time">🕒 Az Önce • Kalan Hak: 8 Seans</div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="members-table-wrapper">
-            <table class="custom-table">
-              <thead>
-                <tr>
-                  <th>Üye</th>
-                  <th>Paket</th>
-                  <th>Kalan Hak</th>
-                  <th>İşlem</th>
-                </tr>
-              </thead>
-              <tbody id="adminMembersTbody">
-                <!-- Dynamic Member Rows -->
-              </tbody>
-            </table>
+          <!-- Sağ Kolon: Üyeler & Ekstra Hak Tanımlama -->
+          <div class="admin-ctrl-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+              <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">👥 Üye &amp; Hak Yönetimi</h3>
+              <span style="font-size: 0.85rem; color: var(--text-sub);">
+                Aktif: <strong id="activeMemberCount" style="color: var(--neon-emerald);">5</strong> Üye
+              </span>
+            </div>
+
+            <div class="members-table-wrapper">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Üye</th>
+                    <th>Paket</th>
+                    <th>Kalan Hak</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="adminMembersTbody">
+                  <!-- Dynamic Member Rows -->
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -421,7 +513,7 @@
       Instagram: <a href="https://www.instagram.com/fitqueencluberegli/" target="_blank" rel="noopener">@fitqueencluberegli</a>
     </p>
     <p style="margin-top: 12px; font-size: 0.78rem; opacity: 0.6;">
-      Powered by <strong>11Hopem Software Turnike &amp; Access Control Engine</strong> • Created by 11Hopem
+      Powered by <strong>11Hopem Turnike &amp; Access Control Engine</strong> • Created by 11Hopem
     </p>
   </footer>
 

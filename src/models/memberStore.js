@@ -7,6 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hashPassword, verifyPassword } from '../securityService.js';
+import { supabaseService } from '../services/supabaseService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,97 +16,46 @@ const DATA_DIR = path.resolve(__dirname, '../../data');
 const MEMBERS_FILE = path.join(DATA_DIR, 'fitqueen_members.json');
 const ATTENDANCE_FILE = path.join(DATA_DIR, 'attendance_logs.json');
 
-const INITIAL_MEMBERS = [
-  {
-    id: 'fqc-101',
-    fullName: 'Ayşe Yılmaz',
-    phone: '05321112233',
-    package: '12 Seans Reformer Pilates',
-    packageType: 'CREDIT_BASED',
-    totalCredits: 12,
-    remainingCredits: 8,
-    expiresAt: Date.now() + 45 * 24 * 60 * 60 * 1000,
+// Precomputed Salted Hash generator helper for initial seeds
+function seedUser(id, fullName, phone, rawPassword, pkg, pkgType, total, remaining, role = 'MEMBER', expiresDays = 45, status = 'ACTIVE') {
+  const { hash, salt } = hashPassword(rawPassword);
+  const normalizedName = fullName
+    .replace(/ş/gi, 's')
+    .replace(/ç/gi, 'c')
+    .replace(/ğ/gi, 'g')
+    .replace(/ü/gi, 'u')
+    .replace(/ö/gi, 'o')
+    .replace(/ı/gi, 'i')
+    .replace(/İ/gi, 'I')
+    .replace(/[^a-zA-Z0-9]/g, '');
+  const shortId = id.replace('fqc-', '');
+
+  return {
+    id,
+    fullName,
+    phone: phone.replace(/\D/g, ''),
+    passwordHash: hash,
+    salt,
+    package: pkg,
+    packageType: pkgType,
+    totalCredits: total,
+    remainingCredits: remaining,
+    expiresAt: Date.now() + expiresDays * 24 * 60 * 60 * 1000,
     hasUnpaidDebt: false,
-    status: 'ACTIVE',
-    qrCode: 'FQC-MEMBER-AyseYilmaz-101',
-    role: 'MEMBER',
+    status,
+    qrCode: `FQC-MEMBER-${normalizedName}-${shortId}`,
+    role,
     createdAt: Date.now() - 30 * 24 * 60 * 60 * 1000
-  },
-  {
-    id: 'fqc-102',
-    fullName: 'Zeynep Kaya',
-    phone: '05334445566',
-    package: '20 Seans Spinning & Zumba',
-    packageType: 'CREDIT_BASED',
-    totalCredits: 20,
-    remainingCredits: 14,
-    expiresAt: Date.now() + 60 * 24 * 60 * 60 * 1000,
-    hasUnpaidDebt: false,
-    status: 'ACTIVE',
-    qrCode: 'FQC-MEMBER-ZeynepKaya-102',
-    role: 'MEMBER',
-    createdAt: Date.now() - 20 * 24 * 60 * 60 * 1000
-  },
-  {
-    id: 'fqc-103',
-    fullName: 'Fatma Çelik',
-    phone: '05357778899',
-    package: '8 Seans Mat Pilates',
-    packageType: 'CREDIT_BASED',
-    totalCredits: 8,
-    remainingCredits: 1,
-    expiresAt: Date.now() + 15 * 24 * 60 * 60 * 1000,
-    hasUnpaidDebt: false,
-    status: 'ACTIVE',
-    qrCode: 'FQC-MEMBER-FatmaCelik-103',
-    role: 'MEMBER',
-    createdAt: Date.now() - 10 * 24 * 60 * 60 * 1000
-  },
-  {
-    id: 'fqc-104',
-    fullName: 'Merve Demir',
-    phone: '05429990011',
-    package: '10 Seans VIP Stüdyo & PT',
-    packageType: 'CREDIT_BASED',
-    totalCredits: 10,
-    remainingCredits: 0,
-    expiresAt: Date.now() + 10 * 24 * 60 * 60 * 1000,
-    hasUnpaidDebt: false,
-    status: 'DEPLETED',
-    qrCode: 'FQC-MEMBER-MerveDemir-104',
-    role: 'MEMBER',
-    createdAt: Date.now() - 40 * 24 * 60 * 60 * 1000
-  },
-  {
-    id: 'fqc-105',
-    fullName: 'Elif Arı',
-    phone: '05383334455',
-    package: 'Aylık Sınırsız Fitness & Pilates',
-    packageType: 'UNLIMITED',
-    totalCredits: 999,
-    remainingCredits: 999,
-    expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-    hasUnpaidDebt: false,
-    status: 'ACTIVE',
-    qrCode: 'FQC-MEMBER-ElifAri-105',
-    role: 'MEMBER',
-    createdAt: Date.now() - 5 * 24 * 60 * 60 * 1000
-  },
-  {
-    id: 'fqc-admin',
-    fullName: 'İrfan Görgenç (Yönetici)',
-    phone: '05332922323',
-    package: 'Kulüp Sahibi & Yönetim VIP',
-    packageType: 'UNLIMITED',
-    totalCredits: 9999,
-    remainingCredits: 9999,
-    expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
-    hasUnpaidDebt: false,
-    status: 'ACTIVE',
-    qrCode: 'FQC-ADMIN-IrfanGorgenc-999',
-    role: 'ADMIN',
-    createdAt: Date.now() - 60 * 24 * 60 * 60 * 1000
-  }
+  };
+}
+
+const INITIAL_MEMBERS = [
+  seedUser('fqc-101', 'Ayşe Yılmaz', '05321112233', 'Ayse123!', '12 Seans Reformer Pilates', 'CREDIT_BASED', 12, 8, 'MEMBER', 45, 'ACTIVE'),
+  seedUser('fqc-102', 'Zeynep Kaya', '05334445566', 'Zeynep123!', '20 Seans Spinning & Zumba', 'CREDIT_BASED', 20, 14, 'MEMBER', 60, 'ACTIVE'),
+  seedUser('fqc-103', 'Fatma Çelik', '05357778899', 'Fatma123!', '8 Seans Mat Pilates', 'CREDIT_BASED', 8, 1, 'MEMBER', 15, 'ACTIVE'),
+  seedUser('fqc-104', 'Merve Demir', '05429990011', 'Merve123!', '10 Seans VIP Stüdyo & PT', 'CREDIT_BASED', 10, 0, 'MEMBER', 10, 'DEPLETED'),
+  seedUser('fqc-105', 'Elif Arı', '05383334455', 'Elif123!', 'Aylık Sınırsız Fitness & Pilates', 'UNLIMITED', 999, 999, 'MEMBER', 30, 'ACTIVE'),
+  seedUser('fqc-admin', 'İrfan Görgenç (Yönetici)', '05332922323', 'Irfan2026!', 'Kulüp Sahibi & Yönetim VIP', 'UNLIMITED', 9999, 9999, 'ADMIN', 365, 'ACTIVE')
 ];
 
 const INITIAL_ATTENDANCE = [
@@ -146,32 +97,6 @@ const INITIAL_ATTENDANCE = [
     method: 'QR_SCAN',
     status: 'GRANTED',
     note: 'Reformer Pilates Seansı Girişi'
-  },
-  {
-    id: 'att-4',
-    memberId: 'fqc-102',
-    memberName: 'Zeynep Kaya',
-    phone: '05334445566',
-    timestamp: Date.now() - 3 * 24 * 60 * 60 * 1000,
-    deductedCredits: 1,
-    remainingCredits: 15,
-    gateId: 'turnike-1',
-    method: 'QR_SCAN',
-    status: 'GRANTED',
-    note: 'Spinning Grup Seansı'
-  },
-  {
-    id: 'att-5',
-    memberId: 'fqc-102',
-    memberName: 'Zeynep Kaya',
-    phone: '05334445566',
-    timestamp: Date.now() - 12 * 60 * 60 * 1000,
-    deductedCredits: 1,
-    remainingCredits: 14,
-    gateId: 'turnike-1',
-    method: 'QR_SCAN',
-    status: 'GRANTED',
-    note: 'Zumba Grup Seansı'
   }
 ];
 
@@ -190,7 +115,16 @@ class MemberStore {
     if (fs.existsSync(MEMBERS_FILE)) {
       try {
         const raw = fs.readFileSync(MEMBERS_FILE, 'utf-8');
-        this.members = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        // Ensure salted passwords exist on all loaded members
+        this.members = parsed.map((m) => {
+          if (!m.passwordHash || !m.salt) {
+            const fallbackPass = m.role === 'ADMIN' ? 'Irfan2026!' : 'FitQueen2026!';
+            const { hash, salt } = hashPassword(fallbackPass);
+            return { ...m, passwordHash: hash, salt };
+          }
+          return m;
+        });
       } catch {
         this.members = [...INITIAL_MEMBERS];
         this.persistMembers();
@@ -256,12 +190,52 @@ class MemberStore {
     return this.members.find((m) => m.qrCode === cleanQr || m.id === cleanQr) || null;
   }
 
+  /**
+   * Password verification for member login
+   */
+  validateMemberCredentials(phone, password) {
+    const member = this.getMemberByPhone(phone);
+    if (!member) {
+      return { success: false, member: null, message: 'Bu telefon numarası ile kayıtlı üye bulunamadı.' };
+    }
+
+    const isValid = verifyPassword(password, member.passwordHash, member.salt);
+    if (!isValid) {
+      return { success: false, member: null, message: 'Hatalı şifre girdiniz. Lütfen tekrar deneyiniz.' };
+    }
+
+    return { success: true, member, message: 'Giriş başarılı.' };
+  }
+
+  /**
+   * Password verification for admin / reception login
+   */
+  validateAdminCredentials(phone, password) {
+    const clean = phone.replace(/\D/g, '');
+    const admin = this.members.find((m) => m.role === 'ADMIN' && m.phone.endsWith(clean));
+    if (!admin) {
+      return { success: false, admin: null, message: 'Yetkili yönetici kaydı bulunamadı.' };
+    }
+
+    const isValid = verifyPassword(password, admin.passwordHash, admin.salt);
+    if (!isValid) {
+      return { success: false, admin: null, message: 'Hatalı yönetici parolası girdiniz.' };
+    }
+
+    return { success: true, admin, message: 'Yönetici girişi onaylandı.' };
+  }
+
   addMember(data) {
     const newId = `fqc-${Date.now().toString().slice(-4)}`;
+    const rawPass = data.password || 'FitQueen2026!';
+    const { hash, salt } = hashPassword(rawPass);
+
     const newMember = {
       id: newId,
       fullName: data.fullName || 'Yeni Üye',
       phone: (data.phone || '').replace(/\D/g, ''),
+      passwordHash: hash,
+      salt,
       package: data.package || '10 Seans Stüdyo',
       packageType: data.packageType || 'CREDIT_BASED',
       totalCredits: Number(data.totalCredits || 10),
@@ -275,6 +249,10 @@ class MemberStore {
     };
     this.members.push(newMember);
     this.persistMembers();
+
+    // Async sync to Supabase if configured
+    supabaseService.syncMember(newMember).catch(() => {});
+
     return newMember;
   }
 
@@ -296,6 +274,9 @@ class MemberStore {
       member.status = 'ACTIVE';
     }
     this.persistMembers();
+
+    // Async sync to Supabase if configured
+    supabaseService.syncMember(member).catch(() => {});
 
     const logEntry = {
       id: `topup-${Date.now()}`,
@@ -391,6 +372,10 @@ class MemberStore {
 
     this.attendanceLogs.unshift(logEntry);
     this.persistAttendance();
+
+    // Async sync to Supabase if configured
+    supabaseService.syncAttendance(logEntry).catch(() => {});
+    supabaseService.syncMember(member).catch(() => {});
 
     return {
       success: true,

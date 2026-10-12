@@ -84,3 +84,37 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
 - **Canlı URL**: [`https://fitqueen-club.vercel.app`](https://fitqueen-club.vercel.app) (Clean Domain, HTTP 200 OK).
 - **GitHub CI/CD Bağlantısı**: `vercel git connect https://github.com/umutocguder/gym-turnike-sistemi` komutuyla bağlandı; her `git push origin main` Vercel tarafından otomatik derlenip canlıya çıkacak şekilde yapılandırıldı.
 - **Trello Güncellemesi**: "Fit Queen Club Web Sitesi Yenileme" kartı `Yayında` listesine taşındı ve canlı Vercel URL'si karta eklendi.
+
+---
+
+### [2026-10-12 15:05] - Girişlerde Parola Koruması, CAPTCHA Kalkanı, Rate Limiting ve İrfan Görgenç Yönetici Girişi
+- **Kullanıcı Talebi**: "tüm girişlere şifre koy. VE bu siteyi güvenli hale getir captcha fln da koy. Giriş sınırı fln da koy. BE de olsun projede lütfen supabase kullanabilirsin. Yönetici girişi de yine telefon ve şifreyle olsun müşterimin telini biliyorsun zaten."
+- **Teknik Geliştirmeler (Rule 21 & Backend)**:
+  1. **Parola ve Kimlik Doğrulama Güvenliği (`src/securityService.js`)**:
+     - PBKDF2 Salted SHA-256 (100,000 iterasyon) parola özetleme ve kriptografik rastgele tuz (salt) üretimi.
+     - Zamanlama saldırılarını (timing attacks) engellemek için `crypto.timingSafeEqual` kullanımı.
+     - Giriş yapan tüm üyeler ve kulüp yöneticisi İrfan Görgenç için tuzlu hashlenmiş parolalar tanımlandı (`05332922323` / `Irfan2026!`).
+  2. **Görsel Güvenlik Doğrulaması (SVG CAPTCHA)**:
+     - Harici bağımlılık olmadan dinamik SVG gürültü çizgileri ve harf rotasyonu üreten yerel CAPTCHA motoru (`/api/auth/captcha`).
+     - Tek kullanımlık kriptografik challenge token'lar (anti-replay kalkanı).
+  3. **Brute-Force & Hız Sınırı (Rate Limiting & Lockout)**:
+     - 5 hatalı deneme sonrası IP ve kullanıcı bazlı 60 saniyelik güvenlik kilidi (lockout). Kalan hak bildirimleri.
+  4. **Anti-Bot Bal Küpü (Honeypot Trap)**:
+     - Formlarda insan gözünün görmediği gizli `fqcSecurityHoneypot` tuzağıyla otomatik bot saldırılarının sessizce engellenmesi.
+  5. **HMAC-SHA256 İmzalı Oturum Tokenları**:
+     - Kısa ömürlü, sunucu sırrı ile imzalanmış güvenli oturum tokenları.
+     - Yönetici paneli koruması: `/api/admin/members`, `/api/admin/add-credits`, `/api/admin/trigger-relay` ve `/api/security/audit` endpoint'leri Bearer admin token doğrulaması olmadan kesinlikle erişilemez.
+  6. **Supabase REST Entegrasyonu & PostgreSQL Şeması (`supabase/schema.sql`, `src/services/supabaseService.js`)**:
+     - `members`, `attendance_logs`, `credit_transactions` ve `security_audit_logs` tabloları, index'ler ve Row Level Security (RLS) politikaları oluşturuldu.
+     - Sıfır bağımlılık fetch tabanlı REST istemcisi ile hibrit bulut senkronizasyonu sağlandı.
+  7. **Arayüz Entegrasyonu (`index.html`, `assets/js/app.js`, `public/*`)**:
+     - Üye girişinde Parola + CAPTCHA doğrulaması eklendi.
+     - Resepsiyon/Yönetici ekranında İrfan Görgenç (`0533 292 23 23`) için parola, CAPTCHA ve güvenlik kalkanı içeren yetkilendirme kapısı (`#adminAuthBox`) yerleştirildi. Giriş yapılmadan dashboard gizlendi.
+     - Hem üye hem yönetici paneline güvenli çıkış (Logout) butonları eklendi.
+     - Marka kuralı Rule 6 gereği tüm "Software Ltd. Şti." ve türevi ifadeler temizlenerek sadece "11Hopem" olarak güncellendi.
+- **Doğrulama & Canlı Yayın**:
+  - `npm run lint`: 15 dosya tarandı, **0 lint hatası**.
+  - `npm test`: 5 süit, **25/25 test %100 başarılı**.
+  - `npx vercel --prod --yes`: Canlı Vercel ortamına (`https://fitqueen-club.vercel.app`) başarıyla dağıtıldı.
+  - Canlı API testleri (`curl /api/health`, `curl /api/auth/captcha`, `curl -X POST /api/auth/admin-login`, `curl /api/admin/members`) 200 OK ile doğrulandı.
+
