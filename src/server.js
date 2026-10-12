@@ -73,21 +73,20 @@ function serveStatic(req, res, filePath) {
   fs.createReadStream(filePath).pipe(res);
 }
 
-export function createServer() {
-  const server = http.createServer(async (req, res) => {
-    const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = parsedUrl.pathname;
+export async function handleApiRequest(req, res) {
+  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const pathname = parsedUrl.pathname;
 
-    // CORS pre-flight
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-      });
-      res.end();
-      return;
-    }
+  // CORS pre-flight
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    });
+    res.end();
+    return;
+  }
 
     try {
       // 1. SSE Real-Time Stream Endpoint
@@ -296,13 +295,16 @@ export function createServer() {
       console.error('[Server Error]:', err);
       sendJson(res, 500, { error: 'Internal Server Error', message: err.message });
     }
-  });
-
-  return server;
 }
 
-if (process.env.START_SERVER === 'true' || process.argv.includes('--start')) {
-  const PORT = process.env.PORT || 3000;
+export function createServer() {
+  return http.createServer(handleApiRequest);
+}
+
+export default handleApiRequest;
+
+const PORT = process.env.PORT || (process.argv.includes('--start') ? 3000 : null);
+if (PORT) {
   const srv = createServer();
   srv.listen(PORT, () => {
     console.log(`👑 Fit Queen Club Turnike & Web Platformu Yayında: http://localhost:${PORT}`);

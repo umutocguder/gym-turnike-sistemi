@@ -77,3 +77,10 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   - `npm run lint`: 13 dosya tarandı, **0 hata**.
   - `npm test`: 4 test süiti, 17/17 test **%100 başarılı (0 fail)**.
   - `npm run backup`: Snapshot alındı, SHA-256 doğrulandı.
+---
+
+### [2026-10-12 14:02] - Vercel Production Canlıya Alma & Otomatik GitHub CI/CD Bağlantısı
+- **Canlı Dağıtım**: Kural 6 (Vercel Dağıtımlarında Temiz Domain ve Otomatik GitHub CI/CD) uyarınca proje Vercel üzerinde canlıya alındı.
+- **Canlı URL**: [`https://fitqueen-club.vercel.app`](https://fitqueen-club.vercel.app) (Clean Domain, HTTP 200 OK).
+- **GitHub CI/CD Bağlantısı**: `vercel git connect https://github.com/umutocguder/gym-turnike-sistemi` komutuyla bağlandı; her `git push origin main` Vercel tarafından otomatik derlenip canlıya çıkacak şekilde yapılandırıldı.
+- **Trello Güncellemesi**: "Fit Queen Club Web Sitesi Yenileme" kartı `Yayında` listesine taşındı ve canlı Vercel URL'si karta eklendi.

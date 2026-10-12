@@ -4,10 +4,8 @@
  * Licensed under 11Hopem Proprietary License.
  */
 
-import { createServer } from '../src/server.js';
+import { handleApiRequest } from '../src/server.js';
 
-const appServer = createServer();
-
-export default function handler(req, res) {
-  appServer.emit('request', req, res);
+export default async function handler(req, res) {
+  return handleApiRequest(req, res);
 }
