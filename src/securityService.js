@@ -90,7 +90,7 @@ export function generateCaptchaChallenge() {
     ${lettersSvg}
   </svg>`;
 
-  return { token, imageSvg };
+  return { token, imageSvg, svg: imageSvg, expiresAt };
 }
 
 export function verifyCaptcha(token, userInput) {

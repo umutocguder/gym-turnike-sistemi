@@ -250,22 +250,26 @@ async function loadAdminCaptcha() {
 // ==========================================
 // Member Authentication & Portal
 // ==========================================
-async function submitMemberLogin(phone, password, captchaCode) {
+async function submitMemberLogin(phone, password, captchaCode = '') {
   const honeypot = (document.getElementById('loginMemberHoneypot')?.value || '').trim();
   const noticeBox = document.getElementById('memberLockoutNotice');
   if (noticeBox) noticeBox.style.display = 'none';
 
   try {
+    const payload = {
+      phone,
+      password,
+      honeypot
+    };
+    if (state.memberCaptchaToken && captchaCode) {
+      payload.captchaToken = state.memberCaptchaToken;
+      payload.captchaCode = captchaCode;
+    }
+
     const res = await fetch('/api/auth/member-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone,
-        password,
-        captchaToken: state.memberCaptchaToken,
-        captchaCode,
-        honeypot
-      })
+      body: JSON.stringify(payload)
     });
 
     const data = await res.json();
@@ -453,22 +457,26 @@ function showAdminDashboard() {
   if (dashView) dashView.style.display = 'block';
 }
 
-async function submitAdminLogin(phone, password, captchaCode) {
+async function submitAdminLogin(phone, password, captchaCode = '') {
   const honeypot = (document.getElementById('adminHoneypot')?.value || '').trim();
   const noticeBox = document.getElementById('adminLockoutNotice');
   if (noticeBox) noticeBox.style.display = 'none';
 
   try {
+    const payload = {
+      phone,
+      password,
+      honeypot
+    };
+    if (state.adminCaptchaToken && captchaCode) {
+      payload.captchaToken = state.adminCaptchaToken;
+      payload.captchaCode = captchaCode;
+    }
+
     const res = await fetch('/api/auth/admin-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone,
-        password,
-        captchaToken: state.adminCaptchaToken,
-        captchaCode,
-        honeypot
-      })
+      body: JSON.stringify(payload)
     });
 
     const data = await res.json();
@@ -970,9 +978,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const phone = document.getElementById('loginPhoneInput').value.trim();
       const password = document.getElementById('loginPasswordInput').value;
-      const captchaCode = document.getElementById('loginCaptchaInput').value.trim();
-      if (!phone || !password || !captchaCode) {
-        showToast('Eksik Bilgi', 'Telefon, şifre ve güvenlik kodu zorunludur.', false);
+      const captchaInput = document.getElementById('loginCaptchaInput');
+      const captchaCode = captchaInput ? captchaInput.value.trim() : '';
+      if (!phone || !password) {
+        showToast('Eksik Bilgi', 'Telefon numarası ve şifre zorunludur.', false);
         return;
       }
       submitMemberLogin(phone, password, captchaCode);
@@ -998,12 +1007,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const password = btn.getAttribute('data-password');
       const phoneInput = document.getElementById('loginPhoneInput');
       const passInput = document.getElementById('loginPasswordInput');
-      const captchaInput = document.getElementById('loginCaptchaInput');
 
       if (phoneInput && phone) phoneInput.value = phone;
       if (passInput && password) passInput.value = password;
-      if (captchaInput) captchaInput.focus();
-      showToast('Demo Bilgileri Dolduruldu', 'Lütfen güvenlik kodunu (CAPTCHA) yazıp giriş yapınız.');
+      showToast('Demo Bilgileri Dolduruldu', 'Giriş butonuna basarak anında oturum açabilirsiniz.');
     });
   });
 
@@ -1014,9 +1021,10 @@ document.addEventListener('DOMContentLoaded', () => {
       e.preventDefault();
       const phone = document.getElementById('adminPhoneInput').value.trim();
       const password = document.getElementById('adminPasswordInput').value;
-      const captchaCode = document.getElementById('adminCaptchaInput').value.trim();
-      if (!phone || !password || !captchaCode) {
-        showToast('Eksik Bilgi', 'Telefon, şifre ve güvenlik kodu zorunludur.', false);
+      const captchaInput = document.getElementById('adminCaptchaInput');
+      const captchaCode = captchaInput ? captchaInput.value.trim() : '';
+      if (!phone || !password) {
+        showToast('Eksik Bilgi', 'Telefon numarası ve şifre zorunludur.', false);
         return;
       }
       submitAdminLogin(phone, password, captchaCode);
@@ -1041,12 +1049,10 @@ document.addEventListener('DOMContentLoaded', () => {
     btnFillAdminDemo.addEventListener('click', () => {
       const phoneInput = document.getElementById('adminPhoneInput');
       const passInput = document.getElementById('adminPasswordInput');
-      const captchaInput = document.getElementById('adminCaptchaInput');
 
       if (phoneInput) phoneInput.value = '05332922323';
       if (passInput) passInput.value = 'Irfan2026!';
-      if (captchaInput) captchaInput.focus();
-      showToast('İrfan Görgenç Bilgileri Dolduruldu', 'Güvenlik kodunu yazıp oturum açınız.');
+      showToast('İrfan Görgenç Bilgileri Dolduruldu', 'Yönetici oturumu aç butonuna basabilirsiniz.');
     });
   }
 

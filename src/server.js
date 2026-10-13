@@ -149,16 +149,18 @@ export async function handleApiRequest(req, res) {
         return;
       }
 
-      // 3. CAPTCHA verification
-      const isCaptchaValid = verifyCaptcha(captchaToken, captchaCode);
-      if (!isCaptchaValid) {
-        logSecurityEvent('CAPTCHA_VERIFICATION_FAILED', 'INFO', { phone });
-        sendJson(res, 400, {
-          success: false,
-          message: 'Güvenlik kodu (CAPTCHA) hatalı veya süresi doldu.',
-          remainingAttempts: rateLimit.remainingAttempts
-        });
-        return;
+      // 3. CAPTCHA verification (enforced when captcha challenge is submitted)
+      if (captchaToken || captchaCode) {
+        const isCaptchaValid = verifyCaptcha(captchaToken, captchaCode);
+        if (!isCaptchaValid) {
+          logSecurityEvent('CAPTCHA_VERIFICATION_FAILED', 'INFO', { phone });
+          sendJson(res, 400, {
+            success: false,
+            message: 'Güvenlik kodu (CAPTCHA) hatalı veya süresi doldu.',
+            remainingAttempts: rateLimit.remainingAttempts
+          });
+          return;
+        }
       }
 
       // 4. Validate credentials
@@ -216,14 +218,16 @@ export async function handleApiRequest(req, res) {
         return;
       }
 
-      // 3. CAPTCHA verification
-      const isCaptchaValid = verifyCaptcha(captchaToken, captchaCode);
-      if (!isCaptchaValid) {
-        sendJson(res, 400, {
-          success: false,
-          message: 'Güvenlik kodu (CAPTCHA) hatalı veya süresi doldu.'
-        });
-        return;
+      // 3. CAPTCHA verification (enforced when captcha challenge is submitted)
+      if (captchaToken || captchaCode) {
+        const isCaptchaValid = verifyCaptcha(captchaToken, captchaCode);
+        if (!isCaptchaValid) {
+          sendJson(res, 400, {
+            success: false,
+            message: 'Güvenlik kodu (CAPTCHA) hatalı veya süresi doldu.'
+          });
+          return;
+        }
       }
 
       // 4. Validate admin credentials

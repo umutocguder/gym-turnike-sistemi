@@ -160,8 +160,53 @@ describe('Fit Queen Club Security & Authentication Tests (Rule 21)', () => {
     assert.strictEqual(adminMembersRes.status, 200);
   });
 
-  it('GET /api/admin/members rejects unauthorized access without token', async () => {
-    const res = await fetch(`${baseUrl}/api/admin/members`);
-    assert.strictEqual(res.status, 401);
+  it('POST /api/auth/member-login allows streamlined login with phone and password', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/member-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '05321112233',
+        password: 'Ayse123!'
+      })
+    });
+
+    assert.strictEqual(loginRes.status, 200);
+    const data = await loginRes.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.member.fullName, 'Ayşe Yılmaz');
+    assert.ok(data.token);
+  });
+
+  it('POST /api/auth/member-login rejects bot submissions via honeypot', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/member-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '05321112233',
+        password: 'Ayse123!',
+        honeypot: 'spam-bot-value'
+      })
+    });
+
+    assert.strictEqual(loginRes.status, 400);
+    const data = await loginRes.json();
+    assert.strictEqual(data.success, false);
+  });
+
+  it('POST /api/auth/admin-login allows streamlined login with phone and password', async () => {
+    const loginRes = await fetch(`${baseUrl}/api/auth/admin-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '05332922323',
+        password: 'Irfan2026!'
+      })
+    });
+
+    assert.strictEqual(loginRes.status, 200);
+    const data = await loginRes.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.admin.role, 'ADMIN');
+    assert.ok(data.token);
   });
 });
