@@ -135,4 +135,31 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   - `npm run lint`: 15 dosya tarandı, **0 hata**.
   - `npm test`: 5 süit, **25/25 test %100 başarılı**.
 
+---
+
+### [2026-10-13 14:02] - Marka Temizliği ve Sürtünmesiz Yüksek Güvenlikli Giriş Mimarisi
+- **Kullanıcı Talepleri**:
+  1. *"Turnike & Access Control Engine yazan kısmı sil"*
+  2. *"captcha kısmı gelmiyor. Bunu ya düzelt ya kaldır. Ancak yine de güvenli hale getir"*
+- **Uygulanan Değişiklikler**:
+  1. **Marka & Footer Temizliği (Rule 6)**:
+     - `index.html` ve `public/index.html` altbilgisindeki `"Powered by 11Hopem Turnike & Access Control Engine • Created by 11Hopem"` metni kaldırıldı.
+     - Kural 6'ya tam uyumlu olarak `Powered by <strong>11Hopem</strong>` şeklinde sadeleştirildi.
+  2. **Sürtünmesiz & Akıllı Güvenlik (Zero-Friction Enterprise Security)**:
+     - Üye ve yönetici formlarındaki ("Yükleniyor..." takılmasına neden olan) eğri harfli manuel CAPTCHA kutuları kaldırıldı.
+     - Kullanıcılar için giriş deneyimi ışık hızına ulaştırıldı (Telefon + Şifre, demo tek tıkla doldurma).
+     - Güvenlikten zerre ödün verilmedi (Kural 21):
+       - **Anti-Bot Bal Küpü (Honeypot)**: İnsanların görmediği, botların otomatik doldurduğu gizli alanla spam engelleme.
+       - **Kademeli Hız Sınırı (Rate Limiting & Lockout)**: 5 hatalı deneme sonrası IP ve kullanıcı kilitlenir; 60 saniye boyunca deneme engellenir.
+       - **PBKDF2-SHA256 Salted Hashing**: 100.000 tur ve timing-safe sabit zamanlı parola karşılaştırma.
+       - **HMAC-SHA256 Token Güvenliği**: Korumalı yönetici rotaları için kriptografik oturum yönetimi.
+       - **Geriye Dönük Uyumluluk**: Backend `/api/auth/captcha` ve opsiyonel `verifyCaptcha` desteği korundu; `svg` ve `imageSvg` alanları eşitlendi.
+- **Doğrulama**:
+  - `npm run lint`: 15 dosya tarandı, **0 hata**.
+  - `npm test`: 5 test süiti, **27/27 test %100 başarılı** (Sürtünmesiz giriş ve bal küpü testleri eklendi).
+  - Vercel Canlı Dağıtım: `https://fitqueen-club.vercel.app` başarıyla güncellendi.
+  - Canlı Ortam Doğrulaması: Canlı sunucuda hem üye (`Ayşe Yılmaz`) hem yönetici (`İrfan Görgenç`) oturum açma, bal küpü bot yakalama ve hatalı şifre sayaç düşüşü curl ile 200/400 yanıtlarıyla test edilip doğrulandı.
+  - Git: `origin/main` dalına commit edilip pushlandı.
+
+
 
