@@ -94,7 +94,9 @@ const state = {
   adminCaptchaToken: null,
   sseSource: null,
   adminMembers: [],
-  selectedMemberForTopup: null
+  selectedMemberForTopup: null,
+  cameraStream: null,
+  barcodeDetectorInterval: null
 };
 
 // Simple Vector SVG QR Generator
@@ -368,7 +370,7 @@ function renderAttendanceHistory(history) {
   if (!history || history.length === 0) {
     listContainer.innerHTML = `
       <div style="text-align: center; padding: 2rem; color: #94a3b8;">
-        Henüz kayıtlı bir turnike geçişiniz bulunmuyor.
+        Henüz kayıtlı bir yoklama / geçiş kaydınız bulunmuyor.
       </div>
     `;
     return;
@@ -379,10 +381,10 @@ function renderAttendanceHistory(history) {
       (item) => `
     <div class="attendance-item">
       <div class="item-left">
-        <div class="item-icon">🚪</div>
+        <div class="item-icon">📍</div>
         <div class="item-desc">
           <h4>${formatDateTime(item.timestamp)}</h4>
-          <p>${item.note || 'Turnike Girişi'} (${item.gateId})</p>
+          <p>${item.note || 'Salona Giriş Yapıldı'} (${item.gateId})</p>
         </div>
       </div>
       <div class="item-right">
@@ -395,7 +397,7 @@ function renderAttendanceHistory(history) {
     .join('');
 }
 
-// Member triggers Pass directly from phone
+// Member triggers Pass directly from phone (scanning desk QR or self-checkin)
 async function triggerMemberPass() {
   if (!state.currentMember) {
     showToast('Oturum Yok', 'Lütfen önce giriş yapınız.', false);
@@ -408,7 +410,7 @@ async function triggerMemberPass() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         qrCode: state.currentMember.qrCode,
-        gateId: 'turnike-1'
+        gateId: 'masa-qr-noktasi'
       })
     });
     const data = await res.json();
@@ -417,7 +419,7 @@ async function triggerMemberPass() {
       audioNotifier.playSuccessChime();
       state.currentMember.remainingCredits = data.remainingCredits;
       document.getElementById('portalCreditNumber').textContent = data.remainingCredits;
-      showToast('Turnike Açıldı! ✅', `1 Hak Düşüldü. Kalan Seansınız: ${data.remainingCredits}`);
+      showToast('Girişiniz Onaylandı! ✅', `1 Hak Düşüldü. Kalan Seansınız: ${data.remainingCredits}`);
 
       // Refresh history
       const histRes = await fetch(`/api/member/${state.currentMember.id}`);
@@ -427,7 +429,7 @@ async function triggerMemberPass() {
       }
     } else {
       audioNotifier.playWarningChime();
-      showToast('Geçiş Reddedildi! ❌', data.message || 'Hakkınız kalmamıştır.', false);
+      showToast('Giriş Reddedildi! ❌', data.message || 'Hakkınız kalmamıştır.', false);
     }
   } catch (err) {
     showToast('Hata', err.message, false);
@@ -510,10 +512,126 @@ function logoutAdmin() {
     }).catch(() => {});
   }
 
+  stopAdminCamera();
   state.adminToken = null;
   showAdminGatekeeper();
   loadAdminCaptcha();
   showToast('Yönetici Çıkışı', 'Yönetici oturumu güvenle kapatıldı.');
+}
+
+// ==========================================
+// Admin Reception QR Scanner & Check-in Engine
+// ==========================================
+async function adminCheckinMember(query) {
+  if (!query) {
+    showToast('Uyarı', 'Lütfen üye QR kodunu veya telefon numarasını giriniz.', false);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/gate/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        qrCode: query.trim(),
+        gateId: 'resepsiyon-masasi'
+      })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      audioNotifier.playSuccessChime();
+      showToast(
+        'Giriş Onaylandı! ✅',
+        `${data.member.fullName} — 1 Hak Düşüldü. (Kalan: ${data.remainingCredits} Seans)`
+      );
+      // Reload admin members table & pills
+      loadAdminMembers();
+    } else {
+      audioNotifier.playWarningChime();
+      const memberName = data.member ? data.member.fullName : 'Bilinmeyen Üye';
+      showToast('Geçiş Verilemedi! 🚨', `${memberName}: ${data.message || 'Hak bulunamadı.'}`, false);
+    }
+  } catch (err) {
+    showToast('Hata', 'Giriş işlemi gerçekleştirilemedi: ' + err.message, false);
+  }
+}
+window.adminCheckinMember = adminCheckinMember;
+
+// Admin Camera Controller
+async function toggleAdminCamera() {
+  if (state.cameraStream) {
+    stopAdminCamera();
+  } else {
+    await startAdminCamera();
+  }
+}
+
+async function startAdminCamera() {
+  const wrapper = document.getElementById('adminCameraWrapper');
+  const video = document.getElementById('adminCameraVideo');
+  const toggleBtn = document.getElementById('btnToggleAdminCamera');
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showToast('Kamera Desteklenmiyor', 'Tarayıcınız kamera erişimini desteklemiyor.', false);
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }
+    });
+
+    state.cameraStream = stream;
+    if (video) {
+      video.srcObject = stream;
+      await video.play();
+    }
+
+    if (wrapper) wrapper.style.display = 'block';
+    if (toggleBtn) toggleBtn.textContent = '⏹️ Kamerayı Kapat';
+
+    // Start auto BarcodeDetector if available in browser
+    if ('BarcodeDetector' in window) {
+      const barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      state.barcodeDetectorInterval = setInterval(async () => {
+        if (!state.cameraStream || !video) return;
+        try {
+          const barcodes = await barcodeDetector.detect(video);
+          if (barcodes.length > 0) {
+            const qrText = barcodes[0].rawValue;
+            stopAdminCamera();
+            adminCheckinMember(qrText);
+          }
+        } catch (e) {
+          // ignore detection frames
+        }
+      }, 350);
+    }
+  } catch (err) {
+    showToast('Kamera Hatası', 'Kamera izni verilmedi veya açılamadı: ' + err.message, false);
+  }
+}
+
+function stopAdminCamera() {
+  const wrapper = document.getElementById('adminCameraWrapper');
+  const video = document.getElementById('adminCameraVideo');
+  const toggleBtn = document.getElementById('btnToggleAdminCamera');
+
+  if (state.barcodeDetectorInterval) {
+    clearInterval(state.barcodeDetectorInterval);
+    state.barcodeDetectorInterval = null;
+  }
+
+  if (state.cameraStream) {
+    state.cameraStream.getTracks().forEach((track) => track.stop());
+    state.cameraStream = null;
+  }
+
+  if (video) video.srcObject = null;
+  if (wrapper) wrapper.style.display = 'none';
+  if (toggleBtn) toggleBtn.textContent = '📷 Kamerayı Aç (QR Tara)';
 }
 
 // Load Members into Admin Table (Protected)
@@ -542,6 +660,21 @@ async function loadAdminMembers() {
     const countElem = document.getElementById('activeMemberCount');
     if (countElem) countElem.textContent = data.activeCount;
 
+    // Populate quick checkin pills above the table
+    const pillsContainer = document.getElementById('quickCheckinPills');
+    if (pillsContainer) {
+      pillsContainer.innerHTML = data.members
+        .filter((m) => m.role === 'MEMBER')
+        .map(
+          (m) => `
+        <button type="button" class="action-btn-sm" onclick="adminCheckinMember('${m.phone}')" style="padding: 7px 12px; font-size: 0.82rem; background: rgba(255, 75, 139, 0.15); border-color: rgba(255, 75, 139, 0.35); color: #fff; cursor: pointer;">
+          👤 ${m.fullName} (${m.remainingCredits > 0 ? m.remainingCredits + ' Hak' : '0 Hak'})
+        </button>
+      `
+        )
+        .join('');
+    }
+
     const tbody = document.getElementById('adminMembersTbody');
     if (!tbody) return;
 
@@ -562,7 +695,14 @@ async function loadAdminMembers() {
           </strong>
         </td>
         <td>
-          <button class="action-btn-sm" onclick="openTopupModal('${m.id}')">+ Hak Ekle</button>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button class="action-btn-sm" onclick="adminCheckinMember('${m.phone}')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #34d399;" title="Giriş Yap & 1 Hak Düş">
+              ✅ Giriş (-1)
+            </button>
+            <button class="action-btn-sm" onclick="openTopupModal('${m.id}')" title="Ekstra Seans Tanımla">
+              + Hak Ekle
+            </button>
+          </div>
         </td>
       </tr>
     `
@@ -653,7 +793,7 @@ async function triggerManualRelay() {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${state.adminToken}`
       },
-      body: JSON.stringify({ gateId: 'turnike-1', durationMs: 500, adminName: 'İrfan Görgenç' })
+      body: JSON.stringify({ gateId: 'resepsiyon-masasi', durationMs: 500, adminName: 'İrfan Görgenç' })
     });
 
     if (res.status === 401) {
@@ -664,7 +804,7 @@ async function triggerManualRelay() {
 
     const data = await res.json();
     if (data.success) {
-      showToast('Kapı Açıldı! 🚪', 'Turnike rölesi 500ms süresince tetiklendi.');
+      showToast('Misafir Girişi Onaylandı! 👑', 'Manuel geçiş kaydı resepsiyon defterine işlendi.');
     }
   } catch (err) {
     showToast('Hata', err.message, false);
@@ -697,7 +837,7 @@ function initRealtimeStream() {
       badge: `Kalan: ${data.remainingCredits} Seans`,
       time: formatDateTime(data.timestamp)
     });
-    showToast('Üye Girişi', `${data.member.fullName} turnikeden geçti (Kalan: ${data.remainingCredits})`);
+    showToast('Üye Girişi', `${data.member.fullName} salona girdi (Kalan: ${data.remainingCredits})`);
     if (state.adminToken) loadAdminMembers();
   });
 
@@ -710,10 +850,10 @@ function initRealtimeStream() {
       icon: '🚨',
       title: `Geçiş Reddedildi: ${name}`,
       desc: data.message || 'Yetki bulunamadı veya hak tükendi.',
-      badge: 'Turnike Kilitli',
+      badge: 'Giriş İzni Yok',
       time: formatDateTime(data.timestamp)
     });
-    showToast('Geçiş Engellendi 🚨', `${name} turnikeden geçemedi: ${data.message}`, false);
+    showToast('Geçiş Engellendi 🚨', `${name} salona giremedi: ${data.message}`, false);
   });
 
   state.sseSource.addEventListener('CREDIT_UPDATED', (e) => {
@@ -736,9 +876,9 @@ function initRealtimeStream() {
     prependLiveCard({
       type: 'manual',
       icon: '🚪',
-      title: 'Manuel Turnike Tetiklendi',
-      desc: `${data.adminName} tarafından 500ms kuru kontak açıldı.`,
-      badge: '500ms Darbe',
+      title: 'Manuel Giriş Onaylandı',
+      desc: `${data.adminName} tarafından misafir geçişi onaylandı.`,
+      badge: 'Yetkili Onayı',
       time: formatDateTime(data.timestamp)
     });
   });
@@ -910,16 +1050,43 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Member pass button
+  // Member pass button (Salona Giriş Yap)
   const passBtn = document.getElementById('btnMemberPass');
   if (passBtn) {
     passBtn.addEventListener('click', triggerMemberPass);
   }
 
-  // Admin Manual Gate button
+  // Admin Manual Gate / Guest button
   const manualGateBtn = document.getElementById('btnManualGateOpen');
   if (manualGateBtn) {
     manualGateBtn.addEventListener('click', triggerManualRelay);
+  }
+
+  // Admin QR Scanner Form
+  const adminScanForm = document.getElementById('adminScanForm');
+  if (adminScanForm) {
+    adminScanForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('adminScanInput');
+      if (!input) return;
+      const val = input.value.trim();
+      if (val) {
+        adminCheckinMember(val);
+        input.value = '';
+        input.focus();
+      }
+    });
+  }
+
+  // Admin Camera Toggle & Close Buttons
+  const btnToggleAdminCamera = document.getElementById('btnToggleAdminCamera');
+  if (btnToggleAdminCamera) {
+    btnToggleAdminCamera.addEventListener('click', toggleAdminCamera);
+  }
+
+  const btnCloseAdminCamera = document.getElementById('btnCloseAdminCamera');
+  if (btnCloseAdminCamera) {
+    btnCloseAdminCamera.addEventListener('click', stopAdminCamera);
   }
 
   // Topup modal events

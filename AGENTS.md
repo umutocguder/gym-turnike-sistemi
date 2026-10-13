@@ -15,14 +15,17 @@ Bu doküman, FitPass Spor Salonu Akıllı QR Geçiş, Turnike Tetikleme, Canlı 
 
 ---
 
-## 2. Donanım ve Turnike Entegrasyon Mimarisi (Hardware Bridge)
-- **Turnike Tetik Mantığı:**
-  - Turnikeler ve manyetik kilitler "Kuru Kontak" (Dry Contact NO/COM) sinyali ile çalışır.
-  - Röle 500 milisaniye (0.5 sn) süreyle kapatılıp açıldığında turnike mekanizması 1 turluk dönüşe izin verir.
-- **Röle Seçenekleri:**
-  - **Seçenek 1 (IP / Wi-Fi Röle - Önerilen):** ESP32, Shelly 1 veya KMtronic LAN Relay (HTTP REST API / MQTT üzerinden güvenli tetikleme).
-  - **Seçenek 2 (USB / RS485 Röle Modülü):** Resepsiyon bilgisayarına USB ile bağlı röle kartı (Lokal Node.js / Python daemon köprüsü).
-  - **Seçenek 3 (Turnike Üstü Sabit Barkod/QR Okuyucu):** Wiegand 26/34 veya TCP/IP çıkışlı endüstriyel 2D okuyucu.
+## 2. Çalışma Prensibi & Donanımsız Akıllı QR Mimarisi (Zero-Hardware First)
+- **Fiziksel Turnike Donanımı Yoktur:** Salonda pahalı bir turnike mekanizması veya kuru kontak röle kartı bulunmak zorunda DEĞİLDİR. Sistem tamamen akıllı web/mobil QR yoklama motoru olarak çalışır:
+  - **Model A (Yetkili/İrfan Görgenç Üyenin QR'ını Okutur):** 
+    - Üye telefonundan portala giriş yapar ve ekranda kişisel QR kodu (`FQC-MEMBER-...`) oluşur.
+    - Resepsiyonda İrfan Bey, ekranındaki **"📷 Kamerayı Aç (QR Tara)"** butonu ile üyenin ekranını okutur, optik el barkod tabancasıyla okutur veya üye listesinden tek tıkla **"✅ Giriş Ver (-1)"** butonuna basar.
+    - Sistem 1 seans hakkını otomatik düşer, yoklama defterine kaydeder, sesli başarı melodisi çalar.
+  - **Model B (Masa/Kapı QR - Üye Kendisi Okutur):**
+    - Masaya veya duvara Fit Queen Club kulüp QR kodu yapıştırılır (A4 baskı modu mevcuttur).
+    - Üye telefonunun kamerasıyla bu QR kodu okuttuğunda otomatik olarak 1 hak düşer ve İrfan Bey'in ekranına sesli canlı kart düşer.
+- **İleride Turnike Alınırsa (Geleceğe Hazır Donanım Köprüsü):**
+  - Kod tabanındaki `triggerTurnstileRelay` ve `/api/admin/trigger-relay` fonksiyonları 500ms kuru kontak (NO/COM) darbesini destekler; salon ileride fiziksel turnike veya manyetik kapı kilidi taktırırsa ESP32 / Shelly rölesi tek satır kod değiştirmeden sisteme entegre edilebilir.
 
 ---
 

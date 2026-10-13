@@ -118,3 +118,21 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   - `npx vercel --prod --yes`: Canlı Vercel ortamına (`https://fitqueen-club.vercel.app`) başarıyla dağıtıldı.
   - Canlı API testleri (`curl /api/health`, `curl /api/auth/captcha`, `curl -X POST /api/auth/admin-login`, `curl /api/admin/members`) 200 OK ile doğrulandı.
 
+---
+
+### [2026-10-13 11:55] - Turnikesiz Donanımsız Akıllı QR Geçiş, Resepsiyon Kamera Tarayıcısı & Masa Posteri
+- **Kullanıcı Geri Bildirimi**: "bir turnike sistemi yok bunu unutma sadece bir qr koyab iliriz ya da qrı yetkili okutabilir insanların oluşturduğu"
+- **Temel Mimari Netleştirme (Zero-Hardware First)**:
+  - Salonda fiziksel bir turnike mekanizması veya röle kartı YOKTUR.
+  - İki esnek ve sıfır donanım maliyetli akıllı geçiş modu uygulandı:
+    1. **Model A (Yetkili/İrfan Görgenç Üyenin QR'ını Okutur):**
+       - Resepsiyon paneline canlı kamera vizörü (`#adminCameraVideo`), lazer/barkod tabancası/telefon giriş kutusu (`#adminScanInput`) ve masadan tek tıkla yoklama alma butonları (`#quickCheckinPills` & üye tablosundaki `✅ Giriş (-1)`) eklendi.
+       - Üye geldiğinde telefonundaki QR kodu İrfan Bey'e gösterir. İrfan Bey kamerayı açıp vizöre tutar veya listeden tıklar; seans hakkı düşer, yoklama işlenir.
+    2. **Model B (Masaya Sabit QR Konulması - Üye Kendisi Okutur):**
+       - Resepsiyon masasına konulacak Fit Queen Club QR kodu için A4 Baskı Modu (`window.print()` & `@media print` CSS) eklendi.
+       - Üye cep telefonuyla masadaki QR kodu okutup giriş yapabilir; İrfan Bey'in ekranına sesli canlı kart düşer.
+- **Doğrulama**:
+  - `npm run lint`: 15 dosya tarandı, **0 hata**.
+  - `npm test`: 5 süit, **25/25 test %100 başarılı**.
+
+
