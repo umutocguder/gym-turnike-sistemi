@@ -1034,6 +1034,99 @@ async function submitCreateMember(e) {
   }
 }
 
+// A4 Desk Poster Modal & Print Operations
+window.openA4PrintPoster = function () {
+  const modal = document.getElementById('a4PosterModalOverlay');
+  if (modal) {
+    modal.classList.add('active');
+  }
+};
+
+window.closeA4PrintPoster = function () {
+  const modal = document.getElementById('a4PosterModalOverlay');
+  if (modal) {
+    modal.classList.remove('active');
+  }
+};
+
+window.triggerNativePrint = function () {
+  window.print();
+};
+
+window.openA4StandaloneWindow = function () {
+  const printWin = window.open('', '_blank', 'width=800,height=900');
+  if (!printWin) {
+    window.print();
+    return;
+  }
+  const printableArea = document.getElementById('a4PrintableArea');
+  const printableContent = printableArea ? printableArea.innerHTML : '';
+
+  printWin.document.write(`<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Fit Queen Club - A4 Masa QR Kodu</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #ffffff;
+      color: #111111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .print-bar {
+      margin-bottom: 24px;
+      text-align: center;
+    }
+    .print-bar button {
+      background: #d4af37;
+      color: #0f0717;
+      border: none;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 800;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(212, 175, 55, 0.4);
+    }
+    .poster-sheet {
+      width: 100%;
+      max-width: 580px;
+      border: 4px double #d4af37;
+      border-radius: 16px;
+      padding: 36px 24px;
+      text-align: center;
+      background: #ffffff;
+    }
+    @media print {
+      .print-bar { display: none !important; }
+      body { padding: 0; min-height: auto; }
+      .poster-sheet { border: 4px double #000; box-shadow: none; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button onclick="window.print()">🖨️ Yazıcıdan Çıkar / PDF Olarak Kaydet</button>
+  </div>
+  <div class="poster-sheet">
+    ${printableContent}
+  </div>
+  <script>
+    setTimeout(function() { window.print(); }, 400);
+  </script>
+</body>
+</html>`);
+  printWin.document.close();
+};
+
 // Reset Password Modal Operations
 window.openResetPasswordModal = function (memberId) {
   const member = state.adminMembers.find((m) => m.id === memberId);
@@ -1433,6 +1526,20 @@ document.addEventListener('DOMContentLoaded', () => {
       if (input && btn.dataset.days) input.value = btn.dataset.days;
     });
   });
+
+  // A4 Poster Modal Events
+  const btnPrintA4Poster = document.getElementById('btnPrintA4Poster');
+  if (btnPrintA4Poster) {
+    btnPrintA4Poster.addEventListener('click', (e) => {
+      e.preventDefault();
+      openA4PrintPoster();
+    });
+  }
+
+  const a4PosterModalClose = document.getElementById('a4PosterModalClose');
+  if (a4PosterModalClose) {
+    a4PosterModalClose.addEventListener('click', closeA4PrintPoster);
+  }
 
   // Admin Reset Password Modal Events
   const resetPasswordModalClose = document.getElementById('resetPasswordModalClose');

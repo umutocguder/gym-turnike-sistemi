@@ -1,5 +1,22 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/11hopem",
+      "destination": "https://11hopem.com",
+      "permanent": false
+    },
+    {
+      "source": "/11Hopem",
+      "destination": "https://11hopem.com",
+      "permanent": false
+    },
+    {
+      "source": "/11hopem.com",
+      "destination": "https://11hopem.com",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

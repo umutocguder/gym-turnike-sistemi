@@ -114,6 +114,13 @@ export async function handleApiRequest(req, res) {
   }
 
   try {
+    // 0. 11Hopem Brand Redirection
+    if (pathname.toLowerCase() === '/11hopem' || pathname.toLowerCase() === '/11hopem.com') {
+      res.writeHead(302, { Location: 'https://11hopem.com' });
+      res.end();
+      return;
+    }
+
     // 1. CAPTCHA Challenge Endpoint
     if (pathname === '/api/auth/captcha' && req.method === 'GET') {
       const challenge = generateCaptchaChallenge();

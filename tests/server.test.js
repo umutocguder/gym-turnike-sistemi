@@ -223,4 +223,10 @@ describe('Fit Queen Club Server & REST API Tests', () => {
     assert.strictEqual(data.success, true);
     assert.ok(data.message.includes('BrandNewPassword2026!'));
   });
+
+  it('GET /11hopem redirects to https://11hopem.com with 302', async () => {
+    const res = await fetch(`${baseUrl}/11hopem`, { redirect: 'manual' });
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.headers.get('location'), 'https://11hopem.com');
+  });
 });
