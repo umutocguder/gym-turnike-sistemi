@@ -335,6 +335,62 @@ export async function handleApiRequest(req, res) {
       return;
     }
 
+    // 7b. Member Scan Stationary Club QR Endpoint (Deducts 1 Credit & Emits Live Alert)
+    if (pathname === '/api/member/scan-club-qr' && req.method === 'POST') {
+      const token = extractToken(req);
+      const session = verifySessionToken(token, 'MEMBER') || verifySessionToken(token, 'ADMIN');
+      const body = await readBody(req);
+      const memberId = session ? session.userId : body.memberId;
+
+      if (!memberId) {
+        sendJson(res, 401, { success: false, message: 'Giriş yapmak için lütfen önce oturum açınız.' });
+        return;
+      }
+
+      const member = memberStore.getMemberById(memberId) || memberStore.getMemberByPhone(memberId);
+      if (!member) {
+        sendJson(res, 404, { success: false, message: 'Üye kaydı bulunamadı.' });
+        return;
+      }
+
+      const gateId = body.gateId || 'kulup-masa-qr';
+      const result = await processTurnstileEntry({
+        memberId: member.id,
+        gateId,
+        method: 'MEMBER_SCANNED_STATIONARY_QR'
+      });
+
+      if (result.success) {
+        socketService.emitMemberEntry({
+          member: result.member,
+          remainingCredits: result.remainingCredits,
+          gateId,
+          attendanceLog: result.attendanceLog
+        });
+        sendJson(res, 200, {
+          success: true,
+          member: result.member,
+          remainingCredits: result.remainingCredits,
+          attendanceLog: result.attendanceLog,
+          message: `Giriş onaylandı! 1 Seans hakkınız düşüldü. (Kalan: ${result.remainingCredits} Seans)`
+        });
+      } else {
+        socketService.emitAccessDenied({
+          member: result.member,
+          reason: result.decision,
+          message: result.message,
+          gateId
+        });
+        sendJson(res, 403, {
+          success: false,
+          decision: result.decision,
+          message: result.message,
+          member: result.member
+        });
+      }
+      return;
+    }
+
     // 8. Admin Members List (Protected with Admin Session Token)
     if (pathname === '/api/admin/members' && req.method === 'GET') {
       const token = extractToken(req) || parsedUrl.searchParams.get('token');
@@ -389,6 +445,85 @@ export async function handleApiRequest(req, res) {
           member: updateResult.member,
           remainingCredits: updateResult.remainingCredits,
           message: `Sayın ${updateResult.member.fullName} için ${updateResult.addedCredits} ekstra hak başarıyla tanımlandı.`
+        });
+      } catch (err) {
+        sendJson(res, 400, { success: false, message: err.message });
+      }
+      return;
+    }
+
+    // 9b. Admin Create Member (Protected with Admin Session Token)
+    if (pathname === '/api/admin/create-member' && req.method === 'POST') {
+      const token = extractToken(req);
+      const session = verifySessionToken(token, 'ADMIN');
+      if (!session) {
+        sendJson(res, 401, { success: false, message: 'Yönetici oturumu gereklidir.' });
+        return;
+      }
+
+      const body = await readBody(req);
+      const fullName = sanitizeInput(body.fullName || '');
+      const phone = sanitizeInput(body.phone || '');
+      const pkg = sanitizeInput(body.package || '12 Seans Reformer Pilates');
+      const packageType = body.packageType === 'UNLIMITED' ? 'UNLIMITED' : 'CREDIT_BASED';
+      const totalCredits = packageType === 'UNLIMITED' ? 999 : Number(body.totalCredits || 12);
+      const password = body.password || 'FitQueen2026!';
+
+      if (!fullName || !phone) {
+        sendJson(res, 400, { success: false, message: 'Üye Adı-Soyadı ve Telefon Numarası zorunludur.' });
+        return;
+      }
+
+      try {
+        const newMember = memberStore.addMember({
+          fullName,
+          phone,
+          package: pkg,
+          packageType,
+          totalCredits,
+          password
+        });
+
+        logSecurityEvent('ADMIN_CREATED_MEMBER', 'INFO', { newMemberId: newMember.id, phone: newMember.phone });
+
+        sendJson(res, 201, {
+          success: true,
+          member: newMember,
+          message: `${newMember.fullName} başarıyla kulübe kaydedildi.`
+        });
+      } catch (err) {
+        sendJson(res, 400, { success: false, message: err.message });
+      }
+      return;
+    }
+
+    // 9c. Admin Reset Member Password (Protected with Admin Session Token)
+    if (pathname === '/api/admin/reset-password' && req.method === 'POST') {
+      const token = extractToken(req);
+      const session = verifySessionToken(token, 'ADMIN');
+      if (!session) {
+        sendJson(res, 401, { success: false, message: 'Yönetici oturumu gereklidir.' });
+        return;
+      }
+
+      const body = await readBody(req);
+      const memberId = body.memberId;
+      const newPassword = body.newPassword || 'FitQueen2026!';
+
+      if (!memberId) {
+        sendJson(res, 400, { success: false, message: 'Üye ID veya telefon numarası zorunludur.' });
+        return;
+      }
+
+      try {
+        const result = memberStore.resetPassword(memberId, newPassword);
+        logSecurityEvent('ADMIN_RESET_PASSWORD', 'WARN', { memberId: result.member.id, phone: result.member.phone });
+
+        sendJson(res, 200, {
+          success: true,
+          memberId: result.member.id,
+          memberName: result.member.fullName,
+          message: `${result.member.fullName} için yeni şifre tanımlandı: ${newPassword}`
         });
       } catch (err) {
         sendJson(res, 400, { success: false, message: err.message });

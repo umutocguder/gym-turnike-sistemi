@@ -158,6 +158,11 @@
           <p style="font-size: 0.88rem; color: var(--text-muted);">Telefon numaranız ve şifreniz ile güvenli giriş yapıp kalan haklarınızı ve geçmişinizi görün.</p>
         </div>
 
+        <div id="loginDeskScanNotice" style="display: none; margin-bottom: 1.2rem; padding: 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.15); border: 1px solid var(--champagne-gold); color: var(--champagne-gold); font-size: 0.88rem; text-align: left;">
+          👋 <strong>Kulüp Masasındaki QR Kodu Okuttunuz!</strong><br>
+          Girişinizin yapılıp 1 seans hakkınızın düşülmesi için lütfen telefon ve şifrenizle oturum açınız.
+        </div>
+
         <form id="memberLoginForm">
           <!-- Anti-bot honeypot field -->
           <input type="text" name="fqcSecurityHoneypot" id="loginMemberHoneypot" style="display:none !important; position:absolute; left:-9999px;" tabindex="-1" autocomplete="off">
@@ -241,13 +246,31 @@
               </div>
             </div>
 
-            <!-- Masadaki QR'ı Okutarak Geçiş -->
-            <button id="btnMemberPass" class="btn-primary" style="width: 100%; justify-content: center; padding: 14px; font-size: 1rem;">
-              📍 Salona Giriş Yap (1 Hak Düş)
-            </button>
-            <p style="font-size: 0.75rem; text-align: center; color: var(--text-sub); margin-top: 8px;">
-              *Masadaki kulüp QR kodunu okuttuğunuzda sistem seans hakkınızdan 1 adet düşer, yoklamanızı kaydeder ve resepsiyona anlık bildirim gider.
-            </p>
+            <!-- Masadaki QR Doğrudan Telefon Kamerasıyla Okutulduğunda Çıkan Onay Kartı -->
+            <div id="memberDeskScanPrompt" style="display: none; background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 78, 59, 0.3)); border: 2px solid #10b981; border-radius: var(--radius-md); padding: 1.2rem; margin-bottom: 1.2rem; text-align: center;">
+              <h4 style="font-size: 1.05rem; font-weight: 800; color: #34d399; margin-bottom: 6px;">
+                📍 Fit Queen Club Masasındasınız!
+              </h4>
+              <p style="font-size: 0.82rem; color: #e2e8f0; margin-bottom: 12px;">
+                Masadaki kulüp QR kodunu okuttunuz. 1 seans hakkınız düşülerek salona girişiniz onaylansın mı?
+              </p>
+              <button type="button" id="btnConfirmDeskScan" class="btn-gold" style="width: 100%; justify-content: center; padding: 12px; font-size: 0.95rem;">
+                ✅ Girişimi Onayla &amp; 1 Hak Düş
+              </button>
+            </div>
+
+            <!-- Masadaki Kulüp QR Kodunu Kamera ile Tarayarak Geçiş -->
+            <div style="background: rgba(255, 77, 141, 0.08); border: 1px solid var(--border-gold); border-radius: var(--radius-md); padding: 1.2rem; text-align: center; margin-top: 1rem;">
+              <p style="font-size: 0.88rem; color: #fff; font-weight: 700; margin-bottom: 4px;">
+                📷 Salondaki Yerleşik QR Kodu Okutun
+              </p>
+              <p style="font-size: 0.78rem; color: var(--text-sub); margin-bottom: 12px;">
+                Giriş hakkınızın düşmesi için salonda masadaki veya duvardaki Fit Queen Club QR kodunu kameranızla tarayınız.
+              </p>
+              <button type="button" id="btnOpenMemberScanner" class="btn-primary" style="width: 100%; justify-content: center; padding: 12px; font-size: 0.95rem;">
+                📷 Kulüp QR Kodunu Tara &amp; Giriş Yap (-1 Hak)
+              </button>
+            </div>
           </div>
 
           <!-- Sağ Kolon: Ne Zamanlar Geldim? (Attendance Log) -->
@@ -416,11 +439,16 @@
 
           <!-- Sağ Kolon: Üyeler & Ekstra Hak Tanımlama -->
           <div class="admin-ctrl-box">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
-              <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">👥 Üye &amp; Hak Yönetimi</h3>
-              <span style="font-size: 0.85rem; color: var(--text-sub);">
-                Aktif: <strong id="activeMemberCount" style="color: var(--neon-emerald);">5</strong> Üye
-              </span>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff;">👥 Üye &amp; Hak Yönetimi</h3>
+                <span style="font-size: 0.85rem; color: var(--text-sub);">
+                  Aktif: <strong id="activeMemberCount" style="color: var(--neon-emerald);">5</strong> Üye
+                </span>
+              </div>
+              <button type="button" class="btn-primary" id="btnOpenCreateMemberModal" style="padding: 7px 14px; font-size: 0.85rem;">
+                ➕ Yeni Üye Ekle
+              </button>
             </div>
 
             <div class="members-table-wrapper">
@@ -528,6 +556,109 @@
       <button id="btnSubmitTopup" class="btn-gold" style="width: 100%; justify-content: center; padding: 12px;">
         Hakları Tanımla &amp; Kaydet 💎
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL: YÖNETİCİ YENİ ÜYE EKLEME -->
+  <div id="createMemberModalOverlay" class="modal-overlay">
+    <div class="modal-dialog">
+      <button class="modal-close-btn" id="createMemberModalClose">&times;</button>
+      <h3>➕ Yeni Üye Kaydı Oluştur</h3>
+      <p style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 1.2rem;">
+        Sisteme yeni spor salonu üyesi tanımlayın, seans paketi ve parolasını belirleyin.
+      </p>
+
+      <form id="createMemberForm">
+        <div class="form-group">
+          <label for="createMemberFullName">Üye Adı ve Soyadı</label>
+          <input type="text" id="createMemberFullName" class="form-input" placeholder="Örn: Seda Aksoy" required>
+        </div>
+
+        <div class="form-group">
+          <label for="createMemberPhone">Telefon Numarası</label>
+          <input type="text" id="createMemberPhone" class="form-input" placeholder="0544 555 66 77" required>
+        </div>
+
+        <div class="form-group">
+          <label for="createMemberPackage">Ders / Paket Türü</label>
+          <select id="createMemberPackage" class="form-input">
+            <option value="12 Seans Reformer Pilates">12 Seans Reformer Pilates</option>
+            <option value="20 Seans Spinning &amp; Zumba">20 Seans Spinning &amp; Zumba</option>
+            <option value="8 Seans Mat Pilates">8 Seans Mat Pilates</option>
+            <option value="10 Seans VIP Stüdyo &amp; PT">10 Seans VIP Stüdyo &amp; PT</option>
+            <option value="Aylık Sınırsız Fitness &amp; Pilates">Aylık Sınırsız Fitness &amp; Pilates</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="groupTotalCredits">
+          <label for="createMemberCredits">Toplam Tanımlanacak Hak (Seans Sayısı)</label>
+          <input type="number" id="createMemberCredits" class="form-input" min="1" max="500" value="12" required>
+        </div>
+
+        <div class="form-group">
+          <label for="createMemberPassword">İlk Giriş Parolası</label>
+          <input type="text" id="createMemberPassword" class="form-input" value="FitQueen2026!" required minlength="6">
+          <small style="font-size: 0.75rem; color: var(--text-sub);">Üye bu parola ve telefon numarasıyla portala giriş yapabilir.</small>
+        </div>
+
+        <button type="submit" id="btnSubmitCreateMember" class="btn-gold" style="width: 100%; justify-content: center; padding: 12px; margin-top: 10px;">
+          Kaydet &amp; Üyeliği Başlat 💎
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: YÖNETİCİ ŞİFRE SIFIRLAMA -->
+  <div id="resetPasswordModalOverlay" class="modal-overlay">
+    <div class="modal-dialog">
+      <button class="modal-close-btn" id="resetPasswordModalClose">&times;</button>
+      <h3 id="resetPasswordMemberTitle">🔑 Üye Şifresini Sıfırla</h3>
+      <p id="resetPasswordMemberSubtitle" style="font-size: 0.85rem; color: var(--champagne-gold); margin-bottom: 1.2rem;"></p>
+
+      <form id="resetPasswordForm">
+        <input type="hidden" id="resetPasswordMemberId" value="">
+        <div class="form-group">
+          <label for="resetPasswordInput">Yeni Parola Belirleyin</label>
+          <input type="text" id="resetPasswordInput" class="form-input" value="FitQueen2026!" required minlength="6">
+          <small style="font-size: 0.75rem; color: var(--text-sub);">Üyeye iletilecek yeni parola (en az 6 karakter).</small>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 1.2rem;">
+          <button type="button" class="action-btn-sm" id="btnQuickPassDefault">FitQueen2026!</button>
+          <button type="button" class="action-btn-sm" id="btnQuickPassRandom">Rastgele Şifre 🎲</button>
+        </div>
+
+        <button type="submit" id="btnSubmitResetPassword" class="btn-gold" style="width: 100%; justify-content: center; padding: 12px;">
+          Şifreyi Güncelle &amp; Kaydet 🔑
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ÜYE KULÜP QR KODU TARAMA MODALI -->
+  <div id="memberQrScannerModalOverlay" class="modal-overlay">
+    <div class="modal-dialog" style="max-width: 460px; text-align: center;">
+      <button class="modal-close-btn" id="memberQrScannerClose">&times;</button>
+      <h3 style="color: #fff; font-size: 1.25rem; font-weight: 800; margin-bottom: 6px;">📷 Kulüp QR Kodunu Tara</h3>
+      <p style="font-size: 0.82rem; color: var(--text-sub); margin-bottom: 1.2rem;">
+        Salonda masada veya duvarda bulunan Fit Queen Club QR kodunu kameranıza gösterin.
+      </p>
+
+      <div style="position: relative; width: 100%; height: 260px; background: #000; border-radius: var(--radius-md); overflow: hidden; margin-bottom: 1.2rem; border: 2px solid var(--champagne-gold);">
+        <video id="memberScannerVideo" playsinline autoplay muted style="width: 100%; height: 100%; object-fit: cover;"></video>
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 180px; height: 180px; border: 2px dashed #ff4d8d; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);">
+          <span style="position: absolute; bottom: 8px; left: 0; width: 100%; font-size: 0.72rem; color: #fff; text-shadow: 0 1px 3px #000; text-align: center; display: block;">Masadaki QR Kodu Hizalayın</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+        <button type="button" id="btnSimulateDeskScan" class="btn-primary" style="flex: 1; min-width: 200px; justify-content: center; padding: 11px; font-size: 0.9rem;">
+          ✅ Masadaki QR'ı Okuttum (-1 Hak)
+        </button>
+        <button type="button" id="btnStopMemberScanner" class="action-btn-sm" style="background: rgba(239,68,68,0.2); border-color: rgba(239,68,68,0.4); color: #fca5a5; padding: 11px 16px;">
+          Kapat
+        </button>
+      </div>
     </div>
   </div>
 

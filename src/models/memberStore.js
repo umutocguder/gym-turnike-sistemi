@@ -226,24 +226,50 @@ class MemberStore {
   }
 
   addMember(data) {
+    const cleanPhone = (data.phone || '').replace(/\D/g, '');
+    if (!cleanPhone) {
+      throw new Error('Geçerli bir telefon numarası zorunludur.');
+    }
+    if (!data.fullName || data.fullName.trim().length === 0) {
+      throw new Error('Üye adı ve soyadı zorunludur.');
+    }
+
+    const existing = this.getMemberByPhone(cleanPhone);
+    if (existing) {
+      throw new Error(`Bu telefon numarası ile kayıtlı üye zaten mevcut: ${existing.fullName}`);
+    }
+
     const newId = `fqc-${Date.now().toString().slice(-4)}`;
     const rawPass = data.password || 'FitQueen2026!';
     const { hash, salt } = hashPassword(rawPass);
 
+    const normalizedName = data.fullName
+      .replace(/ş/gi, 's')
+      .replace(/ç/gi, 'c')
+      .replace(/ğ/gi, 'g')
+      .replace(/ü/gi, 'u')
+      .replace(/ö/gi, 'o')
+      .replace(/ı/gi, 'i')
+      .replace(/İ/gi, 'I')
+      .replace(/[^a-zA-Z0-9]/g, '');
+
+    const isUnlimited = data.packageType === 'UNLIMITED';
+    const totalCredits = isUnlimited ? 999 : Number(data.totalCredits || 10);
+
     const newMember = {
       id: newId,
-      fullName: data.fullName || 'Yeni Üye',
-      phone: (data.phone || '').replace(/\D/g, ''),
+      fullName: data.fullName.trim(),
+      phone: cleanPhone,
       passwordHash: hash,
       salt,
       package: data.package || '10 Seans Stüdyo',
-      packageType: data.packageType || 'CREDIT_BASED',
-      totalCredits: Number(data.totalCredits || 10),
-      remainingCredits: Number(data.totalCredits || 10),
-      expiresAt: data.expiresAt || Date.now() + 30 * 24 * 60 * 60 * 1000,
+      packageType: isUnlimited ? 'UNLIMITED' : 'CREDIT_BASED',
+      totalCredits,
+      remainingCredits: totalCredits,
+      expiresAt: data.expiresAt || Date.now() + 45 * 24 * 60 * 60 * 1000,
       hasUnpaidDebt: false,
       status: 'ACTIVE',
-      qrCode: `FQC-MEMBER-${(data.fullName || 'Member').replace(/\s+/g, '')}-${newId}`,
+      qrCode: `FQC-MEMBER-${normalizedName}-${newId.replace('fqc-', '')}`,
       role: 'MEMBER',
       createdAt: Date.now()
     };
@@ -254,6 +280,30 @@ class MemberStore {
     supabaseService.syncMember(newMember).catch(() => {});
 
     return newMember;
+  }
+
+  resetPassword(identifier, newPassword) {
+    const member = this.getMemberById(identifier) || this.getMemberByPhone(identifier);
+    if (!member) {
+      throw new Error(`Üye bulunamadı: ${identifier}`);
+    }
+    if (!newPassword || newPassword.trim().length < 6) {
+      throw new Error('Yeni şifre en az 6 karakter olmalıdır.');
+    }
+
+    const { hash, salt } = hashPassword(newPassword.trim());
+    member.passwordHash = hash;
+    member.salt = salt;
+    this.persistMembers();
+
+    // Async sync to Supabase if configured
+    supabaseService.syncMember(member).catch(() => {});
+
+    return {
+      success: true,
+      member,
+      message: 'Şifre başarıyla güncellendi.'
+    };
   }
 
   addCredits(memberId, count, note = 'Yönetici Ekstra Hak Tanımladı', adminName = 'İrfan Görgenç') {

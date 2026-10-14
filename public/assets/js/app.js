@@ -95,8 +95,12 @@ const state = {
   sseSource: null,
   adminMembers: [],
   selectedMemberForTopup: null,
+  selectedMemberForReset: null,
   cameraStream: null,
-  barcodeDetectorInterval: null
+  barcodeDetectorInterval: null,
+  memberCameraStream: null,
+  memberBarcodeInterval: null,
+  pendingDeskCheckin: false
 };
 
 // Simple Vector SVG QR Generator
@@ -300,6 +304,14 @@ async function submitMemberLogin(phone, password, captchaCode = '') {
     renderMemberPortal(data.member, data.attendanceHistory);
     switchTab('portal');
     showToast('Hoş Geldiniz', `${data.member.fullName} oturumu açıldı.`);
+
+    // If arrived via stationary QR scan from phone camera
+    if (state.pendingDeskCheckin) {
+      state.pendingDeskCheckin = false;
+      const deskPrompt = document.getElementById('memberDeskScanPrompt');
+      if (deskPrompt) deskPrompt.style.display = 'block';
+      showToast('Masadaki QR Tespit Edildi 📍', 'Salona girişinizi onaylamak için lütfen butona basınız.');
+    }
   } catch (err) {
     showToast('Hata', 'Giriş yapılamadı: ' + err.message, false);
     loadMemberCaptcha();
@@ -401,42 +413,112 @@ function renderAttendanceHistory(history) {
     .join('');
 }
 
-// Member triggers Pass directly from phone (scanning desk QR or self-checkin)
-async function triggerMemberPass() {
+// Member Checkin via Stationary Desk QR
+async function memberCheckinDeskQr() {
   if (!state.currentMember) {
-    showToast('Oturum Yok', 'Lütfen önce giriş yapınız.', false);
+    showToast('Oturum Gerekli', 'Lütfen önce telefon numaranızla giriş yapınız.', false);
+    switchTab('portal');
     return;
   }
 
   try {
-    const res = await fetch('/api/gate/scan', {
+    const res = await fetch('/api/member/scan-club-qr', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: state.memberToken ? `Bearer ${state.memberToken}` : undefined
+      },
       body: JSON.stringify({
-        qrCode: state.currentMember.qrCode,
-        gateId: 'masa-qr-noktasi'
+        memberId: state.currentMember.id,
+        gateId: 'kulup-masa-qr'
       })
     });
+
     const data = await res.json();
 
     if (data.success) {
       audioNotifier.playSuccessChime();
       state.currentMember.remainingCredits = data.remainingCredits;
-      document.getElementById('portalCreditNumber').textContent = data.remainingCredits;
-      showToast('Girişiniz Onaylandı! ✅', `1 Hak Düşüldü. Kalan Seansınız: ${data.remainingCredits}`);
+      const creditNum = document.getElementById('portalCreditNumber');
+      if (creditNum) creditNum.textContent = data.remainingCredits;
 
-      // Refresh history
+      const promptBox = document.getElementById('memberDeskScanPrompt');
+      if (promptBox) promptBox.style.display = 'none';
+      closeMemberScanner();
+
+      showToast('Giriş Onaylandı! 🎉', `1 Seans hakkınız düşüldü. Kalan: ${data.remainingCredits} Seans`);
+
+      // Refresh attendance history
       const histRes = await fetch(`/api/member/${state.currentMember.id}`);
       const histData = await histRes.json();
-      if (histData.success) {
+      if (histData.success && histData.attendanceHistory) {
         renderAttendanceHistory(histData.attendanceHistory);
       }
     } else {
       audioNotifier.playWarningChime();
-      showToast('Giriş Reddedildi! ❌', data.message || 'Hakkınız kalmamıştır.', false);
+      showToast('Geçiş Verilemedi! 🚨', data.message || 'Seans hakkınız bulunmamaktadır.', false);
     }
   } catch (err) {
     showToast('Hata', err.message, false);
+  }
+}
+window.memberCheckinDeskQr = memberCheckinDeskQr;
+
+// Member In-App Camera Scanner
+async function openMemberScanner() {
+  if (!state.currentMember) {
+    showToast('Oturum Gerekli', 'Lütfen önce giriş yapınız.', false);
+    return;
+  }
+
+  const modal = document.getElementById('memberQrScannerModalOverlay');
+  if (modal) modal.classList.add('active');
+
+  const video = document.getElementById('memberScannerVideo');
+  if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return;
+  }
+
+  try {
+    state.memberCameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }
+    });
+    video.srcObject = state.memberCameraStream;
+
+    if ('BarcodeDetector' in window) {
+      const barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      state.memberBarcodeInterval = setInterval(async () => {
+        try {
+          if (video.readyState >= 2) {
+            const barcodes = await barcodeDetector.detect(video);
+            if (barcodes.length > 0) {
+              const rawVal = barcodes[0].rawValue || '';
+              if (rawVal.includes('fitqueen') || rawVal.includes('FQC') || rawVal.includes('club-checkin')) {
+                closeMemberScanner();
+                memberCheckinDeskQr();
+              }
+            }
+          }
+        } catch {}
+      }, 500);
+    }
+  } catch (err) {
+    console.warn('Member camera access error:', err);
+  }
+}
+
+function closeMemberScanner() {
+  const modal = document.getElementById('memberQrScannerModalOverlay');
+  if (modal) modal.classList.remove('active');
+
+  if (state.memberBarcodeInterval) {
+    clearInterval(state.memberBarcodeInterval);
+    state.memberBarcodeInterval = null;
+  }
+
+  if (state.memberCameraStream) {
+    state.memberCameraStream.getTracks().forEach((t) => t.stop());
+    state.memberCameraStream = null;
   }
 }
 
@@ -710,6 +792,9 @@ async function loadAdminMembers() {
             <button class="action-btn-sm" onclick="openTopupModal('${m.id}')" title="Ekstra Seans Tanımla">
               + Hak Ekle
             </button>
+            <button class="action-btn-sm" onclick="openResetPasswordModal('${m.id}')" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.3); color: #fbbf24;" title="Şifre Sıfırla">
+              🔑 Şifre
+            </button>
           </div>
         </td>
       </tr>
@@ -784,6 +869,121 @@ async function submitTopup() {
     }
   } catch (err) {
     alert('Hata: ' + err.message);
+  }
+}
+
+// Create Member Modal Operations
+function openCreateMemberModal() {
+  const modal = document.getElementById('createMemberModalOverlay');
+  if (modal) modal.classList.add('active');
+}
+
+function closeCreateMemberModal() {
+  const modal = document.getElementById('createMemberModalOverlay');
+  if (modal) modal.classList.remove('active');
+}
+
+async function submitCreateMember(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('createMemberFullName')?.value.trim();
+  const phone = document.getElementById('createMemberPhone')?.value.trim();
+  const pkg = document.getElementById('createMemberPackage')?.value;
+  const credits = document.getElementById('createMemberCredits')?.value;
+  const password = document.getElementById('createMemberPassword')?.value;
+
+  if (!fullName || !phone) {
+    showToast('Eksik Bilgi', 'Üye adı ve telefon numarası zorunludur.', false);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/create-member', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.adminToken}`
+      },
+      body: JSON.stringify({
+        fullName,
+        phone,
+        package: pkg,
+        totalCredits: credits,
+        password
+      })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      showToast('Üye Oluşturuldu! 💎', `${data.member.fullName} başarıyla kulübe kaydedildi.`);
+      closeCreateMemberModal();
+      document.getElementById('createMemberForm')?.reset();
+      loadAdminMembers();
+    } else {
+      showToast('Hata', data.message || 'Üye oluşturulamadı.', false);
+    }
+  } catch (err) {
+    showToast('Hata', err.message, false);
+  }
+}
+
+// Reset Password Modal Operations
+window.openResetPasswordModal = function (memberId) {
+  const member = state.adminMembers.find((m) => m.id === memberId);
+  if (!member) return;
+  state.selectedMemberForReset = member;
+
+  const title = document.getElementById('resetPasswordMemberTitle');
+  const sub = document.getElementById('resetPasswordMemberSubtitle');
+  const idInput = document.getElementById('resetPasswordMemberId');
+  const passInput = document.getElementById('resetPasswordInput');
+
+  if (title) title.textContent = `🔑 ${member.fullName} — Şifre Sıfırla`;
+  if (sub) sub.textContent = `Telefon: ${member.phone} • Paket: ${member.package}`;
+  if (idInput) idInput.value = member.id;
+  if (passInput) passInput.value = 'FitQueen2026!';
+
+  const modal = document.getElementById('resetPasswordModalOverlay');
+  if (modal) modal.classList.add('active');
+};
+
+function closeResetPasswordModal() {
+  const modal = document.getElementById('resetPasswordModalOverlay');
+  if (modal) modal.classList.remove('active');
+  state.selectedMemberForReset = null;
+}
+
+async function submitResetPassword(e) {
+  e.preventDefault();
+  const memberId = document.getElementById('resetPasswordMemberId')?.value;
+  const newPassword = document.getElementById('resetPasswordInput')?.value.trim();
+
+  if (!memberId || !newPassword) {
+    showToast('Eksik Bilgi', 'Lütfen yeni şifre belirleyiniz.', false);
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/admin/reset-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.adminToken}`
+      },
+      body: JSON.stringify({
+        memberId,
+        newPassword
+      })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      showToast('Şifre Güncellendi! 🔑', data.message);
+      closeResetPasswordModal();
+    } else {
+      showToast('Hata', data.message || 'Şifre güncellenemedi.', false);
+    }
+  } catch (err) {
+    showToast('Hata', err.message, false);
   }
 }
 
@@ -1056,10 +1256,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Member pass button (Salona Giriş Yap)
-  const passBtn = document.getElementById('btnMemberPass');
-  if (passBtn) {
-    passBtn.addEventListener('click', triggerMemberPass);
+  // Member Stationary QR Scanner Events
+  const btnOpenMemberScanner = document.getElementById('btnOpenMemberScanner');
+  if (btnOpenMemberScanner) {
+    btnOpenMemberScanner.addEventListener('click', openMemberScanner);
+  }
+
+  const memberQrScannerClose = document.getElementById('memberQrScannerClose');
+  if (memberQrScannerClose) {
+    memberQrScannerClose.addEventListener('click', closeMemberScanner);
+  }
+
+  const btnStopMemberScanner = document.getElementById('btnStopMemberScanner');
+  if (btnStopMemberScanner) {
+    btnStopMemberScanner.addEventListener('click', closeMemberScanner);
+  }
+
+  const btnSimulateDeskScan = document.getElementById('btnSimulateDeskScan');
+  if (btnSimulateDeskScan) {
+    btnSimulateDeskScan.addEventListener('click', () => {
+      memberCheckinDeskQr();
+    });
+  }
+
+  const btnConfirmDeskScan = document.getElementById('btnConfirmDeskScan');
+  if (btnConfirmDeskScan) {
+    btnConfirmDeskScan.addEventListener('click', () => {
+      memberCheckinDeskQr();
+    });
+  }
+
+  // Admin Create Member Modal Events
+  const btnOpenCreateMemberModal = document.getElementById('btnOpenCreateMemberModal');
+  if (btnOpenCreateMemberModal) {
+    btnOpenCreateMemberModal.addEventListener('click', openCreateMemberModal);
+  }
+
+  const createMemberModalClose = document.getElementById('createMemberModalClose');
+  if (createMemberModalClose) {
+    createMemberModalClose.addEventListener('click', closeCreateMemberModal);
+  }
+
+  const createMemberForm = document.getElementById('createMemberForm');
+  if (createMemberForm) {
+    createMemberForm.addEventListener('submit', submitCreateMember);
+  }
+
+  // Admin Reset Password Modal Events
+  const resetPasswordModalClose = document.getElementById('resetPasswordModalClose');
+  if (resetPasswordModalClose) {
+    resetPasswordModalClose.addEventListener('click', closeResetPasswordModal);
+  }
+
+  const resetPasswordForm = document.getElementById('resetPasswordForm');
+  if (resetPasswordForm) {
+    resetPasswordForm.addEventListener('submit', submitResetPassword);
+  }
+
+  const btnQuickPassDefault = document.getElementById('btnQuickPassDefault');
+  if (btnQuickPassDefault) {
+    btnQuickPassDefault.addEventListener('click', () => {
+      const input = document.getElementById('resetPasswordInput');
+      if (input) input.value = 'FitQueen2026!';
+    });
+  }
+
+  const btnQuickPassRandom = document.getElementById('btnQuickPassRandom');
+  if (btnQuickPassRandom) {
+    btnQuickPassRandom.addEventListener('click', () => {
+      const input = document.getElementById('resetPasswordInput');
+      if (input) input.value = 'Queen' + Math.floor(1000 + Math.random() * 9000) + '!';
+    });
   }
 
   // Admin Manual Gate / Guest button
@@ -1123,4 +1390,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Initialize Real-Time SSE
   initRealtimeStream();
+
+  // Handle QR Checkin query parameter from poster scan (e.g. ?action=club-checkin)
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('action') === 'club-checkin') {
+    switchTab('portal');
+    if (state.currentMember) {
+      const promptBox = document.getElementById('memberDeskScanPrompt');
+      if (promptBox) promptBox.style.display = 'block';
+    } else {
+      const deskNotice = document.getElementById('loginDeskScanNotice');
+      if (deskNotice) deskNotice.style.display = 'block';
+      state.pendingDeskCheckin = true;
+    }
+  }
 });

@@ -96,4 +96,51 @@ describe('Fit Queen Club Member & Turnstile Credit Deduct Engine Tests', () => {
     assert.strictEqual(entryResult.success, true);
     assert.strictEqual(entryResult.remainingCredits, initialCredits);
   });
+
+  it('should allow admin to create a new member and assign initial package credits', () => {
+    const newMember = memberStore.addMember({
+      fullName: 'Seda Aksoy',
+      phone: '05445556677',
+      package: '12 Seans Reformer Pilates',
+      packageType: 'CREDIT_BASED',
+      totalCredits: 12,
+      password: 'SedaPassword2026!'
+    });
+
+    assert.ok(newMember.id.startsWith('fqc-'));
+    assert.strictEqual(newMember.fullName, 'Seda Aksoy');
+    assert.strictEqual(newMember.remainingCredits, 12);
+    assert.ok(newMember.qrCode.includes('SedaAksoy'));
+
+    // Verify member can login with the initial password
+    const login = memberStore.validateMemberCredentials('05445556677', 'SedaPassword2026!');
+    assert.strictEqual(login.success, true);
+    assert.strictEqual(login.member.id, newMember.id);
+  });
+
+  it('should prevent creating a new member with duplicate phone number', () => {
+    assert.throws(
+      () => {
+        memberStore.addMember({
+          fullName: 'Fake Duplicate',
+          phone: '05321112233', // Ayşe Yılmaz's phone
+          totalCredits: 5
+        });
+      },
+      /zaten mevcut/
+    );
+  });
+
+  it('should allow admin to reset a member password and verify new password works', () => {
+    const reset = memberStore.resetPassword('fqc-101', 'AyseNewPass2026!');
+    assert.strictEqual(reset.success, true);
+
+    // Old password should fail
+    const oldLogin = memberStore.validateMemberCredentials('05321112233', 'Ayse123!');
+    assert.strictEqual(oldLogin.success, false);
+
+    // New password should succeed
+    const newLogin = memberStore.validateMemberCredentials('05321112233', 'AyseNewPass2026!');
+    assert.strictEqual(newLogin.success, true);
+  });
 });

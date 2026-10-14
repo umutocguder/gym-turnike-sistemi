@@ -118,4 +118,85 @@ describe('Fit Queen Club Server & REST API Tests', () => {
     assert.strictEqual(data.success, true);
     assert.strictEqual(data.relay.durationMs, 500);
   });
+
+  it('POST /api/member/scan-club-qr deducts 1 credit and creates attendance log', async () => {
+    const member = memberStore.getMemberById('fqc-101');
+    const initialCredits = member.remainingCredits;
+    const session = createSessionToken('fqc-101', 'MEMBER');
+
+    const res = await fetch(`${baseUrl}/api/member/scan-club-qr`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.token}`
+      },
+      body: JSON.stringify({ gateId: 'kulup-masa-qr' })
+    });
+
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.remainingCredits, initialCredits - 1);
+    assert.ok(data.attendanceLog);
+    assert.strictEqual(data.attendanceLog.gateId, 'kulup-masa-qr');
+  });
+
+  it('POST /api/gate/scan allows reception to check-in member by phone number', async () => {
+    const member = memberStore.getMemberById('fqc-102');
+    const initialCredits = member.remainingCredits;
+
+    const res = await fetch(`${baseUrl}/api/gate/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ qrCode: '0533 444 55 66', gateId: 'resepsiyon-masasi' })
+    });
+
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.member.id, 'fqc-102');
+    assert.strictEqual(data.remainingCredits, initialCredits - 1);
+  });
+
+  it('POST /api/admin/create-member allows admin to register new member with package', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/create-member`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({
+        fullName: 'Deniz Yener',
+        phone: '05312345678',
+        package: '8 Seans Mat Pilates',
+        totalCredits: 8,
+        password: 'DenizPass2026!'
+      })
+    });
+
+    assert.strictEqual(res.status, 201);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.member.fullName, 'Deniz Yener');
+    assert.strictEqual(data.member.remainingCredits, 8);
+  });
+
+  it('POST /api/admin/reset-password allows admin to reset member password', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({
+        memberId: 'fqc-101',
+        newPassword: 'BrandNewPassword2026!'
+      })
+    });
+
+    assert.strictEqual(res.status, 200);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.ok(data.message.includes('BrandNewPassword2026!'));
+  });
 });

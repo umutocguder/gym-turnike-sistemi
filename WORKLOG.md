@@ -161,5 +161,38 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
   - Canlı Ortam Doğrulaması: Canlı sunucuda hem üye (`Ayşe Yılmaz`) hem yönetici (`İrfan Görgenç`) oturum açma, bal küpü bot yakalama ve hatalı şifre sayaç düşüşü curl ile 200/400 yanıtlarıyla test edilip doğrulandı.
   - Git: `origin/main` dalına commit edilip pushlandı.
 
+---
+
+### [2026-10-14 15:20] - Yerleşik Kulüp QR Taraması, Yönetici Telefonla Giriş, Yeni Üye Ekleme & Şifre Sıfırlama
+- **Kullanıcı Talepleri**:
+  1. *"Birincisi elimizle giriş yapma olayı kalksın sadece qr ile hak düşebilir ve yönetici telefon numaramı alıp düşürebilir hakkımdan."*
+  2. *"Yeni üyeyi oluşturabilir yönetici."*
+  3. *"Şifremi sıfrlayabilir."*
+  4. *"Şöyle qr okutmayı da yine spor salonu üyelerimiz yapsın spor salonumuzda yerleşik bir qr kod olsun onu okutarak haklarından düşürebilsinler... okutulduğu anda yönetici penceresinde okunduğu bildirimi gelecek ve yönetici qrın okutulup bir hakkının düştüğünü anında anlayabilecek."*
+- **Uygulanan Değişiklikler**:
+  1. **Manuel Giriş Butonu Kaldırıldı & Yerleşik QR Taraması Eklendi:**
+     - Üye portalındaki tıkla-geç butonu (`btnMemberPass`) kaldırıldı. Üyenin tek başına butona basarak seans düşmesi engellendi.
+     - Yerine salondaki yerleşik QR kodu okutmak için **"📷 Kulüp QR Kodunu Tara & Giriş Yap"** kamera modülü eklendi.
+     - Üyenin normal telefon kamerasıyla masadaki poster QR kodunu okutarak gelmesi durumunda (`?action=club-checkin`) tek tıkla onay kartı (`#memberDeskScanPrompt`) ve giriş yapmamışsa otomatik yönlendirme bildirimi (`#loginDeskScanNotice`) sağlandı.
+     - Üye QR okuttuğu an `POST /api/member/scan-club-qr` çalışır; seans hakkından 1 adet düşülür, yoklama kaydedilir.
+  2. **Yönetici Ekranında Canlı Bildirim & Sesli Zil:**
+     - Üye masadaki QR kodu okuttuğu anda resepsiyon ekranına (SSE bağlantısı üzerinden) saniyenin onda birinde sesli kristal zil çalar ve canlı yeşil kart düşer: *"✅ [Üye Adı] Masadaki Kulüp QR Kodunu Okuttu! 1 Hak Düşüldü. (Kalan: X Seans)"*.
+     - Yönetici ekranındaki üye listesi anında güncel hak sayısıyla yenilenir.
+  3. **Yönetici Telefon Numarasıyla Giriş Verme:**
+     - Resepsiyon ekranındaki arama kutusuna üyenin telefon numarası (`0532 111 22 33`) yazıldığında veya listedeki `✅ Giriş (-1)` butonuna basıldığında 1 hak düşülür ve sisteme işlenir.
+  4. **Yönetici Tarafından Yeni Üye Oluşturma:**
+     - Yönetici paneline `➕ Yeni Üye Ekle` butonu ve modalı (`#createMemberModal`) eklendi.
+     - Ad-Soyad, Telefon, Paket (Reformer Pilates, Zumba vb.), Seans Sayısı ve İlk Parola belirlenerek tek tıkla üye oluşturulabiliyor (`POST /api/admin/create-member`).
+     - Şifreler otomatik PBKDF2 salt ile hashlenir, benzersiz üye QR kodu atanır.
+  5. **Yönetici Tarafından Üye Şifresi Sıfırlama:**
+     - Yönetici üye tablosundaki her satıra `🔑 Şifre` butonu eklendi.
+     - Tıklandığında `#resetPasswordModal` açılarak üyeye yeni şifre atanabiliyor (`POST /api/admin/reset-password`).
+- **Doğrulama & Canlı Yayın**:
+  - `npm run lint`: 15 dosya tarandı, **0 hata**.
+  - `npm test`: 5 test süiti, **34/34 test %100 başarılı** (+7 yeni test eklendi).
+  - Vercel Canlı Dağıtım: `https://fitqueen-club.vercel.app` üzerine canlıya alındı.
+  - Canlı testler (`scan-club-qr`, telefonla giriş, `create-member`, `reset-password`) 200/201 yanıtlarıyla doğrulanıp onaylandı.
+
+
 
 
