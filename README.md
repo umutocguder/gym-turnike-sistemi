@@ -67,7 +67,7 @@
 
 ### 4. 👑 Ultra Lüks Kadın Spor Kulübü Web Vitrini
 - Rose Gold, Champagne Gold ve Royal Plum renk paletinde modern tasarım.
-- Kadınlara özel branşlar: Reformer Pilates, Spinning, Zumba, Fonksiyonel Fitness.
+- Kadınlara özel branşlar: Spinning, Zumba, Pilates.
 - 1 Gün Ücretsiz Deneme Randevu Formu (Lead Capture — doldurulduğunda resepsiyon ekranına anında düşer).
 
 ---
