@@ -181,6 +181,30 @@ describe('Fit Queen Club Server & REST API Tests', () => {
     assert.strictEqual(data.member.remainingCredits, 8);
   });
 
+  it('POST /api/admin/create-member creates time-based (duration) subscription member', async () => {
+    const res = await fetch(`${baseUrl}/api/admin/create-member`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`
+      },
+      body: JSON.stringify({
+        fullName: 'Selin Yıldız',
+        phone: '05398765432',
+        packageType: 'TIME_BASED',
+        durationDays: 30,
+        password: 'SelinPass2026!'
+      })
+    });
+
+    assert.strictEqual(res.status, 201);
+    const data = await res.json();
+    assert.strictEqual(data.success, true);
+    assert.strictEqual(data.member.packageType, 'TIME_BASED');
+    assert.strictEqual(data.member.package, '1 Aylık (30 Gün) Süreli Paket');
+    assert.strictEqual(data.member.remainingCredits, 999);
+  });
+
   it('POST /api/admin/reset-password allows admin to reset member password', async () => {
     const res = await fetch(`${baseUrl}/api/admin/reset-password`, {
       method: 'POST',

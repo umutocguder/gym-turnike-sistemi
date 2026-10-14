@@ -118,6 +118,37 @@ describe('Fit Queen Club Member & Turnstile Credit Deduct Engine Tests', () => {
     assert.strictEqual(login.member.id, newMember.id);
   });
 
+  it('should allow admin to create duration-based (TIME_BASED) member with unlimited access during period', async () => {
+    const timeMember = memberStore.addMember({
+      fullName: 'Büşra Can',
+      phone: '05459998877',
+      packageType: 'TIME_BASED',
+      durationDays: 30,
+      password: 'Busra2026!'
+    });
+
+    assert.strictEqual(timeMember.packageType, 'TIME_BASED');
+    assert.strictEqual(timeMember.package, '1 Aylık (30 Gün) Süreli Paket');
+    assert.ok(timeMember.expiresAt > Date.now());
+
+    // Check-in should grant access without decrementing credits
+    const entryResult = await processTurnstileEntry({
+      memberId: timeMember.id,
+      gateId: 'turnike-1',
+      method: 'QR_SCAN'
+    });
+
+    assert.strictEqual(entryResult.success, true);
+    assert.strictEqual(entryResult.decision, ACCESS_DECISION.GRANTED);
+    assert.strictEqual(entryResult.remainingCredits, 999);
+    assert.strictEqual(entryResult.attendanceLog.deductedCredits, 0);
+
+    // If membership expires, access is denied
+    timeMember.expiresAt = Date.now() - 1000;
+    const expiredEval = evaluateAccessRequest(timeMember);
+    assert.strictEqual(expiredEval.decision, ACCESS_DECISION.DENIED_EXPIRED);
+  });
+
   it('should prevent creating a new member with duplicate phone number', () => {
     assert.throws(
       () => {

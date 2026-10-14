@@ -50,11 +50,11 @@ function seedUser(id, fullName, phone, rawPassword, pkg, pkgType, total, remaini
 }
 
 const INITIAL_MEMBERS = [
-  seedUser('fqc-101', 'Ayşe Yılmaz', '05321112233', 'Ayse123!', '12 Seans Reformer Pilates', 'CREDIT_BASED', 12, 8, 'MEMBER', 45, 'ACTIVE'),
-  seedUser('fqc-102', 'Zeynep Kaya', '05334445566', 'Zeynep123!', '20 Seans Spinning & Zumba', 'CREDIT_BASED', 20, 14, 'MEMBER', 60, 'ACTIVE'),
-  seedUser('fqc-103', 'Fatma Çelik', '05357778899', 'Fatma123!', '8 Seans Mat Pilates', 'CREDIT_BASED', 8, 1, 'MEMBER', 15, 'ACTIVE'),
-  seedUser('fqc-104', 'Merve Demir', '05429990011', 'Merve123!', '10 Seans VIP Stüdyo & PT', 'CREDIT_BASED', 10, 0, 'MEMBER', 10, 'DEPLETED'),
-  seedUser('fqc-105', 'Elif Arı', '05383334455', 'Elif123!', 'Aylık Sınırsız Fitness & Pilates', 'UNLIMITED', 999, 999, 'MEMBER', 30, 'ACTIVE'),
+  seedUser('fqc-101', 'Ayşe Yılmaz', '05321112233', 'Ayse123!', '12 Seanslık Paket', 'CREDIT_BASED', 12, 8, 'MEMBER', 45, 'ACTIVE'),
+  seedUser('fqc-102', 'Zeynep Kaya', '05334445566', 'Zeynep123!', '20 Seanslık Paket', 'CREDIT_BASED', 20, 14, 'MEMBER', 60, 'ACTIVE'),
+  seedUser('fqc-103', 'Fatma Çelik', '05357778899', 'Fatma123!', '8 Seanslık Paket', 'CREDIT_BASED', 8, 1, 'MEMBER', 15, 'ACTIVE'),
+  seedUser('fqc-104', 'Merve Demir', '05429990011', 'Merve123!', '10 Seanslık Paket', 'CREDIT_BASED', 10, 0, 'MEMBER', 10, 'DEPLETED'),
+  seedUser('fqc-105', 'Elif Arı', '05383334455', 'Elif123!', '1 Aylık (30 Gün) Süreli Paket', 'TIME_BASED', 999, 999, 'MEMBER', 30, 'ACTIVE'),
   seedUser('fqc-admin', 'İrfan Görgenç (Yönetici)', '05332922323', 'Irfan2026!', 'Kulüp Sahibi & Yönetim VIP', 'UNLIMITED', 9999, 9999, 'ADMIN', 365, 'ACTIVE')
 ];
 
@@ -253,8 +253,40 @@ class MemberStore {
       .replace(/İ/gi, 'I')
       .replace(/[^a-zA-Z0-9]/g, '');
 
-    const isUnlimited = data.packageType === 'UNLIMITED';
-    const totalCredits = isUnlimited ? 999 : Number(data.totalCredits || 10);
+    const isDuration = data.packageType === 'TIME_BASED' || data.packageType === 'UNLIMITED';
+    const packageType = isDuration ? 'TIME_BASED' : 'CREDIT_BASED';
+
+    let totalCredits;
+    let remainingCredits;
+    let durationDays;
+    let expiresAt;
+    let pkg;
+
+    if (packageType === 'TIME_BASED') {
+      durationDays = Number(data.durationDays || 30);
+      totalCredits = 999;
+      remainingCredits = 999;
+      expiresAt = data.expiresAt || (Date.now() + durationDays * 24 * 60 * 60 * 1000);
+      if (data.package) {
+        pkg = data.package;
+      } else if (durationDays >= 365) {
+        pkg = '1 Yıllık Süreli Paket';
+      } else if (durationDays >= 180) {
+        pkg = '6 Aylık Süreli Paket';
+      } else if (durationDays >= 90) {
+        pkg = '3 Aylık Süreli Paket';
+      } else if (durationDays >= 30) {
+        pkg = '1 Aylık (30 Gün) Süreli Paket';
+      } else {
+        pkg = `${durationDays} Günlük Süreli Paket`;
+      }
+    } else {
+      totalCredits = Number(data.totalCredits || 12);
+      remainingCredits = totalCredits;
+      durationDays = Number(data.durationDays || 365);
+      expiresAt = data.expiresAt || (Date.now() + durationDays * 24 * 60 * 60 * 1000);
+      pkg = data.package || `${totalCredits} Seanslık Paket`;
+    }
 
     const newMember = {
       id: newId,
@@ -262,11 +294,12 @@ class MemberStore {
       phone: cleanPhone,
       passwordHash: hash,
       salt,
-      package: data.package || '10 Seans Stüdyo',
-      packageType: isUnlimited ? 'UNLIMITED' : 'CREDIT_BASED',
+      package: pkg,
+      packageType,
+      durationDays,
       totalCredits,
-      remainingCredits: totalCredits,
-      expiresAt: data.expiresAt || Date.now() + 45 * 24 * 60 * 60 * 1000,
+      remainingCredits,
+      expiresAt,
       hasUnpaidDebt: false,
       status: 'ACTIVE',
       qrCode: `FQC-MEMBER-${normalizedName}-${newId.replace('fqc-', '')}`,

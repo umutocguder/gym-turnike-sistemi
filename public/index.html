@@ -225,7 +225,7 @@
 
             <!-- Kocaman Kalan Hak Göstergesi -->
             <div class="credit-gauge-box">
-              <div class="label">Kalan Seans / Ders Hakkınız</div>
+              <div class="label" id="portalCreditLabel">Kalan Seans / Ders Hakkınız</div>
               <div class="credit-big-number" id="portalCreditNumber">8</div>
               <div class="credit-package-name" id="portalPackageName">12 Seans Reformer Pilates</div>
               <div style="font-size: 0.78rem; color: var(--text-sub); margin-top: 6px;">
@@ -457,7 +457,7 @@
                   <tr>
                     <th>Üye</th>
                     <th>Paket</th>
-                    <th>Kalan Hak</th>
+                    <th>Kalan Hak / Süre</th>
                     <th>İşlem</th>
                   </tr>
                 </thead>
@@ -565,7 +565,7 @@
       <button class="modal-close-btn" id="createMemberModalClose">&times;</button>
       <h3>➕ Yeni Üye Kaydı Oluştur</h3>
       <p style="font-size: 0.85rem; color: var(--text-sub); margin-bottom: 1.2rem;">
-        Sisteme yeni spor salonu üyesi tanımlayın, seans paketi ve parolasını belirleyin.
+        Sisteme yeni spor salonu üyesi tanımlayın, paket türünü (seans sayısı veya süre kısıtı) ve parolasını belirleyin.
       </p>
 
       <form id="createMemberForm">
@@ -579,20 +579,56 @@
           <input type="text" id="createMemberPhone" class="form-input" placeholder="0544 555 66 77" required>
         </div>
 
+        <!-- Paket Türü Seçimi: Paket Sayısı vs. Süre Kısıtlı -->
         <div class="form-group">
-          <label for="createMemberPackage">Ders / Paket Türü</label>
-          <select id="createMemberPackage" class="form-input">
-            <option value="12 Seans Reformer Pilates">12 Seans Reformer Pilates</option>
-            <option value="20 Seans Spinning &amp; Zumba">20 Seans Spinning &amp; Zumba</option>
-            <option value="8 Seans Mat Pilates">8 Seans Mat Pilates</option>
-            <option value="10 Seans VIP Stüdyo &amp; PT">10 Seans VIP Stüdyo &amp; PT</option>
-            <option value="Aylık Sınırsız Fitness &amp; Pilates">Aylık Sınırsız Fitness &amp; Pilates</option>
-          </select>
+          <label style="margin-bottom: 8px; display: block; font-weight: 700; color: var(--champagne-gold);">
+            Paket Modeli Seçimi
+          </label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <label id="labelTypeCredits" style="cursor: pointer; border: 2px solid var(--gold-primary); background: rgba(212, 175, 55, 0.15); border-radius: var(--radius-md); padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; color: #fff; transition: all 0.2s ease;">
+              <input type="radio" name="packageTypeChoice" id="radioTypeCredits" value="CREDIT_BASED" checked style="accent-color: var(--gold-primary); cursor: pointer;">
+              🎟️ Paket / Seans Sayısı
+            </label>
+            <label id="labelTypeDuration" style="cursor: pointer; border: 1px solid var(--border-glass); background: rgba(255, 255, 255, 0.05); border-radius: var(--radius-md); padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; color: #cbd5e1; transition: all 0.2s ease;">
+              <input type="radio" name="packageTypeChoice" id="radioTypeDuration" value="TIME_BASED" style="accent-color: var(--gold-primary); cursor: pointer;">
+              ⏳ Süre Kısıtlı (Gün)
+            </label>
+          </div>
         </div>
 
-        <div class="form-group" id="groupTotalCredits">
-          <label for="createMemberCredits">Toplam Tanımlanacak Hak (Seans Sayısı)</label>
-          <input type="number" id="createMemberCredits" class="form-input" min="1" max="500" value="12" required>
+        <!-- SEÇENEK 1: PAKET SAYISI BAZLI GİRİŞ -->
+        <div id="sectionCreditBased">
+          <div class="form-group">
+            <label for="createMemberCredits">Toplam Tanımlanacak Hak (Seans Sayısı)</label>
+            <input type="number" id="createMemberCredits" class="form-input" min="1" max="500" value="12">
+            <small style="font-size: 0.75rem; color: var(--text-sub); display: block; margin-top: 4px;">
+              Her girişte seans hakkından 1 adet düşer. Bittiğinde geçiş engellenir.
+            </small>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem;">
+            <button type="button" class="action-btn-sm quick-credit-btn" data-credits="8">8 Seans</button>
+            <button type="button" class="action-btn-sm quick-credit-btn" data-credits="10">10 Seans</button>
+            <button type="button" class="action-btn-sm quick-credit-btn" data-credits="12">12 Seans</button>
+            <button type="button" class="action-btn-sm quick-credit-btn" data-credits="20">20 Seans</button>
+            <button type="button" class="action-btn-sm quick-credit-btn" data-credits="30">30 Seans</button>
+          </div>
+        </div>
+
+        <!-- SEÇENEK 2: SÜRE KISITLI BAZLI GİRİŞ -->
+        <div id="sectionTimeBased" style="display: none;">
+          <div class="form-group">
+            <label for="createMemberDurationDays">Geçerlilik Süresi (Gün Sayısı)</label>
+            <input type="number" id="createMemberDurationDays" class="form-input" min="1" max="1000" value="30">
+            <small style="font-size: 0.75rem; color: var(--text-sub); display: block; margin-top: 4px;">
+              Belirtilen gün boyunca sınırsız giriş hakkı tanınır. Süre dolunca erişim engellenir.
+            </small>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1rem;">
+            <button type="button" class="action-btn-sm quick-duration-btn" data-days="30">30 Gün (1 Ay)</button>
+            <button type="button" class="action-btn-sm quick-duration-btn" data-days="90">90 Gün (3 Ay)</button>
+            <button type="button" class="action-btn-sm quick-duration-btn" data-days="180">180 Gün (6 Ay)</button>
+            <button type="button" class="action-btn-sm quick-duration-btn" data-days="365">365 Gün (1 Yıl)</button>
+          </div>
         </div>
 
         <div class="form-group">

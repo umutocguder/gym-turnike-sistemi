@@ -367,12 +367,16 @@ export async function handleApiRequest(req, res) {
           gateId,
           attendanceLog: result.attendanceLog
         });
+        const isTime = result.member.packageType === 'TIME_BASED' || result.member.packageType === 'UNLIMITED';
+        const msg = isTime
+          ? 'Giriş onaylandı! İyi antrenmanlar dileriz.'
+          : `Giriş onaylandı! 1 Seans hakkınız düşüldü. (Kalan: ${result.remainingCredits} Seans)`;
         sendJson(res, 200, {
           success: true,
           member: result.member,
           remainingCredits: result.remainingCredits,
           attendanceLog: result.attendanceLog,
-          message: `Giriş onaylandı! 1 Seans hakkınız düşüldü. (Kalan: ${result.remainingCredits} Seans)`
+          message: msg
         });
       } else {
         socketService.emitAccessDenied({
@@ -464,10 +468,24 @@ export async function handleApiRequest(req, res) {
       const body = await readBody(req);
       const fullName = sanitizeInput(body.fullName || '');
       const phone = sanitizeInput(body.phone || '');
-      const pkg = sanitizeInput(body.package || '12 Seans Reformer Pilates');
-      const packageType = body.packageType === 'UNLIMITED' ? 'UNLIMITED' : 'CREDIT_BASED';
-      const totalCredits = packageType === 'UNLIMITED' ? 999 : Number(body.totalCredits || 12);
+      const isTimeBased = body.packageType === 'TIME_BASED' || body.packageType === 'UNLIMITED';
+      const packageType = isTimeBased ? 'TIME_BASED' : 'CREDIT_BASED';
+      const durationDays = Number(body.durationDays || (isTimeBased ? 30 : 365));
+      const totalCredits = isTimeBased ? 999 : Number(body.totalCredits || 12);
       const password = body.password || 'FitQueen2026!';
+
+      let pkg = sanitizeInput(body.package || '');
+      if (!pkg) {
+        if (packageType === 'TIME_BASED') {
+          if (durationDays >= 365) pkg = '1 Yıllık Süreli Paket';
+          else if (durationDays >= 180) pkg = '6 Aylık Süreli Paket';
+          else if (durationDays >= 90) pkg = '3 Aylık Süreli Paket';
+          else if (durationDays >= 30) pkg = '1 Aylık (30 Gün) Süreli Paket';
+          else pkg = `${durationDays} Günlük Süreli Paket`;
+        } else {
+          pkg = `${totalCredits} Seanslık Paket`;
+        }
+      }
 
       if (!fullName || !phone) {
         sendJson(res, 400, { success: false, message: 'Üye Adı-Soyadı ve Telefon Numarası zorunludur.' });
@@ -481,6 +499,7 @@ export async function handleApiRequest(req, res) {
           package: pkg,
           packageType,
           totalCredits,
+          durationDays,
           password
         });
 
