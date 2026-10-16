@@ -33,7 +33,7 @@
 | **Resmi Web Sitesi** | [https://www.fitqueenclub.com.tr](https://www.fitqueenclub.com.tr) |
 | **Instagram** | [@fitqueencluberegli](https://www.instagram.com/fitqueencluberegli/) |
 | **Trello Görev Panosu** | [Fit Queen Club Trello Panosu](https://trello.com/b/5M7Y80vh/fit-queen-club-i%CC%87rfan-g%C3%B6rgen%C3%A7) (ID: `6accb8a9f8982e433cfeb314`) |
-| **Geliştirici & Altyapı** | **11Hopem Software** (`umutocgdr@gmail.com`) |
+| **Geliştirici & Altyapı** | [**11Hopem**](https://11hopem.com) (`umutocgdr@gmail.com`) |
 
 ---
 
