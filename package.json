@@ -1,6 +1,6 @@
 {
   "name": "fitqueen-club-turnike",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "Fit Queen Club (Ereğli / Konya) - Kadınlara Özel Spor Salonu Akıllı QR Turnike Geçiş, Kalan Hak ve Canlı Resepsiyon Takip Sistemi",
   "main": "src/server.js",
   "type": "module",
