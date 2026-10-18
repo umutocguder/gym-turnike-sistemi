@@ -353,10 +353,14 @@ function renderMemberPortal(member, attendanceHistory = []) {
   const creditLabel = document.getElementById('portalCreditLabel');
   const isTime = member.packageType === 'TIME_BASED' || member.packageType === 'UNLIMITED';
   const now = Date.now();
+  const isNotStarted = Boolean(member.startsAt && now < member.startsAt);
   const isExpired = Boolean(member.expiresAt && now > member.expiresAt);
   const isDepleted = !isTime && member.remainingCredits <= 0;
 
-  if (isExpired) {
+  if (isNotStarted) {
+    statusPill.className = 'status-pill pending';
+    statusPill.textContent = `İleri Tarihli (${new Date(member.startsAt).toLocaleDateString('tr-TR')})`;
+  } else if (isExpired) {
     statusPill.className = 'status-pill depleted';
     statusPill.textContent = 'Süresi Doldu';
   } else if (isDepleted) {
@@ -364,7 +368,7 @@ function renderMemberPortal(member, attendanceHistory = []) {
     statusPill.textContent = 'Hakkı Bitti';
   } else {
     statusPill.className = 'status-pill active';
-    statusPill.textContent = 'Aktif Üye';
+    statusPill.textContent = isTime ? 'Aktif Süreli Üye' : 'Aktif Üye';
   }
 
   // Credit Number & Label
@@ -372,9 +376,12 @@ function renderMemberPortal(member, attendanceHistory = []) {
     if (member.expiresAt) {
       const msLeft = member.expiresAt - now;
       const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
-      creditNumber.textContent = `${daysLeft} Gün`;
-      creditNumber.style.fontSize = '2.8rem';
-      if (creditLabel) creditLabel.textContent = 'Kalan Üyelik Süreniz';
+      const expiryFormatted = new Date(member.expiresAt).toLocaleDateString('tr-TR');
+      creditNumber.textContent = expiryFormatted;
+      creditNumber.style.fontSize = '2.3rem';
+      if (creditLabel) {
+        creditLabel.textContent = daysLeft > 0 ? `Üyelik Bitiş Tarihi (${daysLeft} Gün Kaldı)` : 'Üyelik Süresi Doldu';
+      }
     } else {
       creditNumber.textContent = 'VIP Süresiz';
       creditNumber.style.fontSize = '2.2rem';
@@ -384,6 +391,11 @@ function renderMemberPortal(member, attendanceHistory = []) {
     creditNumber.textContent = member.remainingCredits;
     creditNumber.style.fontSize = '3.5rem';
     if (creditLabel) creditLabel.textContent = 'Kalan Seans / Ders Hakkınız';
+  }
+
+  const deskSimBtn = document.getElementById('btnSimulateDeskScan');
+  if (deskSimBtn) {
+    deskSimBtn.textContent = isTime ? "✅ Masadaki QR'ı Okuttum (Giriş Yap)" : "✅ Masadaki QR'ı Okuttum (-1 Hak)";
   }
 
   document.getElementById('portalPackageName').textContent = member.package;
@@ -457,15 +469,21 @@ async function memberCheckinDeskQr() {
 
     if (data.success) {
       audioNotifier.playSuccessChime();
-      state.currentMember.remainingCredits = data.remainingCredits;
-      const creditNum = document.getElementById('portalCreditNumber');
-      if (creditNum) creditNum.textContent = data.remainingCredits;
+      const isTime = state.currentMember && (state.currentMember.packageType === 'TIME_BASED' || state.currentMember.packageType === 'UNLIMITED');
 
       const promptBox = document.getElementById('memberDeskScanPrompt');
       if (promptBox) promptBox.style.display = 'none';
       closeMemberScanner();
 
-      showToast('Giriş Onaylandı! 🎉', `1 Seans hakkınız düşüldü. Kalan: ${data.remainingCredits} Seans`);
+      if (isTime) {
+        const expiryFormatted = state.currentMember.expiresAt ? new Date(state.currentMember.expiresAt).toLocaleDateString('tr-TR') : 'Süresiz';
+        showToast('Giriş Onaylandı! 🎉', `Hoş geldiniz! Üyelik Bitiş Tarihi: ${expiryFormatted}`);
+      } else {
+        state.currentMember.remainingCredits = data.remainingCredits;
+        const creditNum = document.getElementById('portalCreditNumber');
+        if (creditNum) creditNum.textContent = data.remainingCredits;
+        showToast('Giriş Onaylandı! 🎉', `1 Seans hakkınız düşüldü. Kalan: ${data.remainingCredits} Seans`);
+      }
 
       // Refresh attendance history
       const histRes = await fetch(`/api/member/${state.currentMember.id}`);
@@ -475,7 +493,7 @@ async function memberCheckinDeskQr() {
       }
     } else {
       audioNotifier.playWarningChime();
-      showToast('Geçiş Verilemedi! 🚨', data.message || 'Seans hakkınız bulunmamaktadır.', false);
+      showToast('Geçiş Verilemedi! 🚨', data.message || 'Giriş izni bulunmamaktadır.', false);
     }
   } catch (err) {
     showToast('Hata', err.message, false);
@@ -651,16 +669,25 @@ async function adminCheckinMember(query) {
 
     if (data.success) {
       audioNotifier.playSuccessChime();
-      showToast(
-        'Giriş Onaylandı! ✅',
-        `${data.member.fullName} — 1 Hak Düşüldü. (Kalan: ${data.remainingCredits} Seans)`
-      );
+      const isTime = data.member && (data.member.packageType === 'TIME_BASED' || data.member.packageType === 'UNLIMITED');
+      if (isTime) {
+        const expiryFormatted = data.member.expiresAt ? new Date(data.member.expiresAt).toLocaleDateString('tr-TR') : 'Süresiz';
+        showToast(
+          'Giriş Onaylandı! ✅',
+          `${data.member.fullName} — Süreli Üyelik Girişi. (Bitiş Tarihi: ${expiryFormatted})`
+        );
+      } else {
+        showToast(
+          'Giriş Onaylandı! ✅',
+          `${data.member.fullName} — 1 Hak Düşüldü. (Kalan: ${data.remainingCredits} Seans)`
+        );
+      }
       // Reload admin members table & pills
       loadAdminMembers();
     } else {
       audioNotifier.playWarningChime();
       const memberName = data.member ? data.member.fullName : 'Bilinmeyen Üye';
-      showToast('Geçiş Verilemedi! 🚨', `${memberName}: ${data.message || 'Hak bulunamadı.'}`, false);
+      showToast('Geçiş Verilemedi! 🚨', `${memberName}: ${data.message || 'Giriş izni bulunamadı.'}`, false);
     }
   } catch (err) {
     showToast('Hata', 'Giriş işlemi gerçekleştirilemedi: ' + err.message, false);
@@ -778,8 +805,13 @@ async function loadAdminMembers() {
           const isTime = m.packageType === 'TIME_BASED' || m.packageType === 'UNLIMITED';
           let badgeText;
           if (isTime) {
-            const daysLeft = m.expiresAt ? Math.max(0, Math.ceil((m.expiresAt - Date.now()) / (86400000))) : null;
-            badgeText = daysLeft !== null ? `${daysLeft} Gün` : 'Süreli';
+            if (m.startsAt && Date.now() < m.startsAt) {
+              badgeText = `Başlangıç: ${new Date(m.startsAt).toLocaleDateString('tr-TR')}`;
+            } else if (m.expiresAt) {
+              badgeText = `Bitiş: ${new Date(m.expiresAt).toLocaleDateString('tr-TR')}`;
+            } else {
+              badgeText = 'Süreli';
+            }
           } else {
             badgeText = `${m.remainingCredits} Hak`;
           }
@@ -801,12 +833,17 @@ async function loadAdminMembers() {
         let remainingDisplay;
 
         if (isTime) {
-          if (m.expiresAt) {
+          if (m.startsAt && Date.now() < m.startsAt) {
+            const startFormatted = new Date(m.startsAt).toLocaleDateString('tr-TR');
+            const expiryFormatted = new Date(m.expiresAt).toLocaleDateString('tr-TR');
+            remainingDisplay = `<strong style="font-size: 0.92rem; color: #38bdf8;">🗓️ ${startFormatted} Başlayacak</strong><br><small style="color: #94a3b8;">Bitiş: ${expiryFormatted}</small>`;
+          } else if (m.expiresAt) {
             const daysLeft = Math.ceil((m.expiresAt - Date.now()) / (86400000));
+            const expiryFormatted = new Date(m.expiresAt).toLocaleDateString('tr-TR');
             if (daysLeft > 0) {
-              remainingDisplay = `<strong style="font-size: 1rem; color: #10b981;">⏳ ${daysLeft} Gün Kaldı</strong>`;
+              remainingDisplay = `<strong style="font-size: 0.95rem; color: #10b981;">⏳ Bitiş: ${expiryFormatted}</strong><br><small style="color: #6ee7b7;">(${daysLeft} Gün Kaldı)</small>`;
             } else {
-              remainingDisplay = `<strong style="font-size: 0.92rem; color: #f43f5e;">Süre Doldu</strong>`;
+              remainingDisplay = `<strong style="font-size: 0.9rem; color: #f43f5e;">Süre Doldu (${expiryFormatted})</strong>`;
             }
           } else {
             remainingDisplay = `<strong style="font-size: 1rem; color: #10b981;">Süresiz VIP</strong>`;
@@ -820,6 +857,8 @@ async function loadAdminMembers() {
 
         const checkinBtnLabel = isTime ? '✅ Giriş Ver' : '✅ Giriş (-1)';
         const checkinBtnTitle = isTime ? 'Giriş Onayla' : 'Giriş Yap & 1 Hak Düş';
+        const topupBtnLabel = isTime ? '+ Süre Uzat' : '+ Hak Ekle';
+        const topupBtnTitle = isTime ? 'Üyelik Bitiş Tarihine Gün Ekle' : 'Ekstra Seans Tanımla';
 
         return `
       <tr>
@@ -838,8 +877,8 @@ async function loadAdminMembers() {
             <button class="action-btn-sm" onclick="adminCheckinMember('${m.phone}')" style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #34d399;" title="${checkinBtnTitle}">
               ${checkinBtnLabel}
             </button>
-            <button class="action-btn-sm" onclick="openTopupModal('${m.id}')" title="Ekstra Seans Tanımla">
-              + Hak Ekle
+            <button class="action-btn-sm" onclick="openTopupModal('${m.id}')" title="${topupBtnTitle}">
+              ${topupBtnLabel}
             </button>
             <button class="action-btn-sm" onclick="openResetPasswordModal('${m.id}')" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.3); color: #fbbf24;" title="Şifre Sıfırla">
               🔑 Şifre
@@ -862,14 +901,78 @@ window.openTopupModal = function (memberId) {
   state.selectedMemberForTopup = member;
 
   const isTime = member.packageType === 'TIME_BASED' || member.packageType === 'UNLIMITED';
-  document.getElementById('topupMemberTitle').textContent = `${member.fullName} İçin Ekstra Hak Tanımla`;
-  if (isTime) {
-    const daysLeft = member.expiresAt ? Math.max(0, Math.ceil((member.expiresAt - Date.now()) / (86400000))) : 0;
-    document.getElementById('topupMemberCurrent').textContent = `Mevcut Paket: ${member.package} (Kalan: ${daysLeft} Gün)`;
-  } else {
-    document.getElementById('topupMemberCurrent').textContent = `Mevcut Kalan: ${member.remainingCredits} Seans`;
+  const countInput = document.getElementById('topupCountInput');
+  const countLabel = document.getElementById('topupCountLabel');
+  const previewDiv = document.getElementById('topupPreviewExpiry');
+  const quickRow = document.getElementById('topupQuickButtonsRow');
+  const submitBtn = document.getElementById('btnSubmitTopup');
+
+  function updateExpiryPreview() {
+    if (!isTime || !previewDiv) return;
+    const addedDays = parseInt(countInput.value, 10) || 0;
+    const now = Date.now();
+    const baseTime = (member.expiresAt && member.expiresAt > now) ? member.expiresAt : now;
+    const newExpiresAt = baseTime + addedDays * 86400000;
+    previewDiv.style.display = 'block';
+    previewDiv.textContent = `✨ Yeni Bitiş Tarihi: ${new Date(newExpiresAt).toLocaleDateString('tr-TR')} (Mevcut bitiş tarihinin üzerine eklenir)`;
   }
-  document.getElementById('topupCountInput').value = '5';
+
+  if (isTime) {
+    document.getElementById('topupMemberTitle').textContent = `${member.fullName} İçin Süre Uzat (Gün Ekle)`;
+    const expiryFormatted = member.expiresAt ? new Date(member.expiresAt).toLocaleDateString('tr-TR') : 'Bugün';
+    const daysLeft = member.expiresAt ? Math.max(0, Math.ceil((member.expiresAt - Date.now()) / (86400000))) : 0;
+    document.getElementById('topupMemberCurrent').textContent = `Mevcut Bitiş Tarihi: ${expiryFormatted} (${daysLeft} Gün Kaldı)`;
+    if (countLabel) countLabel.textContent = 'Eklenecek Gün Sayısı (Mevcut Bitişin Üzerine Eklenir):';
+    if (countInput) countInput.value = '30';
+    if (quickRow) {
+      quickRow.innerHTML = `
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="15">+15 Gün</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="30">+30 Gün (1 Ay)</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="90">+90 Gün (3 Ay)</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="180">+180 Gün (6 Ay)</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="365">+365 Gün (1 Yıl)</button>
+      `;
+    }
+    document.getElementById('topupNoteInput').value = 'Yönetici Üyelik Süresini Uzattı';
+    if (submitBtn) submitBtn.innerHTML = 'Süreyi Uzat &amp; Kaydet ⏳';
+    updateExpiryPreview();
+  } else {
+    document.getElementById('topupMemberTitle').textContent = `${member.fullName} İçin Ekstra Hak Tanımla`;
+    document.getElementById('topupMemberCurrent').textContent = `Mevcut Kalan: ${member.remainingCredits} Seans`;
+    if (countLabel) countLabel.textContent = 'Tanımlanacak Seans / Ders Sayısı:';
+    if (countInput) countInput.value = '5';
+    if (previewDiv) previewDiv.style.display = 'none';
+    if (quickRow) {
+      quickRow.innerHTML = `
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="1">+1 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="3">+3 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="5">+5 Hak</button>
+        <button type="button" class="action-btn-sm quick-count-btn" data-add="10">+10 Hak</button>
+      `;
+    }
+    document.getElementById('topupNoteInput').value = 'Yönetici Ekstra Hak Tanımladı';
+    if (submitBtn) submitBtn.innerHTML = 'Hakları Tanımla &amp; Kaydet 💎';
+  }
+
+  // Bind quick count button clicks
+  if (quickRow) {
+    quickRow.querySelectorAll('.quick-count-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const add = parseInt(btn.dataset.add, 10);
+        if (countInput) {
+          countInput.value = add;
+          if (isTime) updateExpiryPreview();
+        }
+      };
+    });
+  }
+
+  if (countInput) {
+    countInput.oninput = () => {
+      if (isTime) updateExpiryPreview();
+    };
+  }
+
   document.getElementById('topupModalOverlay').classList.add('active');
 };
 
@@ -886,10 +989,10 @@ async function submitTopup() {
   }
 
   const count = parseInt(document.getElementById('topupCountInput').value, 10);
-  const note = document.getElementById('topupNoteInput').value || 'Yönetici Ekstra Hak Tanımladı';
+  const note = document.getElementById('topupNoteInput').value || 'Yönetici Süre / Hak Güncellemesi';
 
   if (!count || count <= 0) {
-    alert('Lütfen geçerli bir hak miktarı giriniz.');
+    alert('Lütfen geçerli bir miktar giriniz.');
     return;
   }
 
@@ -916,7 +1019,7 @@ async function submitTopup() {
 
     const data = await res.json();
     if (data.success) {
-      showToast('Hak Eklendi! 💎', data.message);
+      showToast('İşlem Başarılı! ✨', data.message);
       closeTopupModal();
       loadAdminMembers();
     } else {
@@ -963,9 +1066,71 @@ function updateCreateMemberTypeUI(type) {
   }
 }
 
+function initCreateMemberDateControls() {
+  const startInput = document.getElementById('createMemberStartDate');
+  const daysInput = document.getElementById('createMemberDurationDays');
+  const previewDiv = document.getElementById('createMemberExpiryPreview');
+
+  const btnToday = document.getElementById('btnStartToday');
+  const btnNextWeek = document.getElementById('btnStartNextWeek');
+  const btnNextMonth = document.getElementById('btnStartNextMonth');
+
+  function updatePreview() {
+    if (!previewDiv) return;
+    const startVal = startInput?.value;
+    const days = parseInt(daysInput?.value, 10) || 30;
+    const startDateObj = startVal ? new Date(startVal + 'T00:00:00') : new Date();
+    const expiryDateObj = new Date(startDateObj.getTime() + days * 86400000);
+    const startStr = startDateObj.toLocaleDateString('tr-TR');
+    const expiryStr = expiryDateObj.toLocaleDateString('tr-TR');
+    previewDiv.textContent = `📅 Başlangıç: ${startStr} → Bitiş: ${expiryStr}`;
+  }
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  if (startInput && !startInput.value) {
+    startInput.value = todayStr;
+  }
+
+  if (btnToday) {
+    btnToday.onclick = () => {
+      if (startInput) {
+        startInput.value = todayStr;
+        updatePreview();
+      }
+    };
+  }
+
+  if (btnNextWeek) {
+    btnNextWeek.onclick = () => {
+      if (startInput) {
+        const nextWeek = new Date(Date.now() + 7 * 86400000);
+        startInput.value = nextWeek.toISOString().split('T')[0];
+        updatePreview();
+      }
+    };
+  }
+
+  if (btnNextMonth) {
+    btnNextMonth.onclick = () => {
+      if (startInput) {
+        const now = new Date();
+        const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        startInput.value = nextMonth.toISOString().split('T')[0];
+        updatePreview();
+      }
+    };
+  }
+
+  if (startInput) startInput.oninput = updatePreview;
+  if (daysInput) daysInput.oninput = updatePreview;
+
+  updatePreview();
+}
+
 function openCreateMemberModal() {
   const modal = document.getElementById('createMemberModalOverlay');
   if (modal) modal.classList.add('active');
+  initCreateMemberDateControls();
 }
 
 function closeCreateMemberModal() {
@@ -981,6 +1146,7 @@ async function submitCreateMember(e) {
   const packageType = isTimeBased ? 'TIME_BASED' : 'CREDIT_BASED';
   const credits = Number(document.getElementById('createMemberCredits')?.value || 12);
   const durationDays = Number(document.getElementById('createMemberDurationDays')?.value || 30);
+  const startDate = isTimeBased ? (document.getElementById('createMemberStartDate')?.value || null) : null;
   const password = document.getElementById('createMemberPassword')?.value;
 
   if (!fullName || !phone) {
@@ -1013,6 +1179,7 @@ async function submitCreateMember(e) {
         packageType,
         totalCredits: isTimeBased ? 999 : credits,
         durationDays: isTimeBased ? durationDays : 365,
+        startDate,
         password
       })
     });
@@ -1025,6 +1192,7 @@ async function submitCreateMember(e) {
       const radioCredits = document.getElementById('radioTypeCredits');
       if (radioCredits) radioCredits.checked = true;
       updateCreateMemberTypeUI('CREDIT_BASED');
+      initCreateMemberDateControls();
       loadAdminMembers();
     } else {
       showToast('Hata', data.message || 'Üye oluşturulamadı.', false);
@@ -1238,15 +1406,30 @@ function initRealtimeStream() {
   state.sseSource.addEventListener('MEMBER_ENTRY', (e) => {
     const data = JSON.parse(e.data);
     audioNotifier.playSuccessChime();
-    prependLiveCard({
-      type: 'granted',
-      icon: '✅',
-      title: `${data.member.fullName} Giriş Yaptı`,
-      desc: `Paket: ${data.member.package} | 1 Hak Düşüldü`,
-      badge: `Kalan: ${data.remainingCredits} Seans`,
-      time: formatDateTime(data.timestamp)
-    });
-    showToast('Üye Girişi', `${data.member.fullName} salona girdi (Kalan: ${data.remainingCredits})`);
+    const isTime = data.member && (data.member.packageType === 'TIME_BASED' || data.member.packageType === 'UNLIMITED');
+    const expiryStr = data.member && data.member.expiresAt ? new Date(data.member.expiresAt).toLocaleDateString('tr-TR') : 'Süresiz';
+
+    if (isTime) {
+      prependLiveCard({
+        type: 'granted',
+        icon: '✅',
+        title: `${data.member.fullName} Giriş Yaptı`,
+        desc: `Paket: ${data.member.package} | Süreli Üyelik`,
+        badge: `Bitiş: ${expiryStr}`,
+        time: formatDateTime(data.timestamp)
+      });
+      showToast('Üye Girişi', `${data.member.fullName} salona girdi (Bitiş Tarihi: ${expiryStr})`);
+    } else {
+      prependLiveCard({
+        type: 'granted',
+        icon: '✅',
+        title: `${data.member.fullName} Giriş Yaptı`,
+        desc: `Paket: ${data.member.package} | 1 Hak Düşüldü`,
+        badge: `Kalan: ${data.remainingCredits} Seans`,
+        time: formatDateTime(data.timestamp)
+      });
+      showToast('Üye Girişi', `${data.member.fullName} salona girdi (Kalan: ${data.remainingCredits})`);
+    }
     if (state.adminToken) loadAdminMembers();
   });
 
@@ -1258,7 +1441,7 @@ function initRealtimeStream() {
       type: 'denied',
       icon: '🚨',
       title: `Geçiş Reddedildi: ${name}`,
-      desc: data.message || 'Yetki bulunamadı veya hak tükendi.',
+      desc: data.message || 'Yetki bulunamadı veya süre/hak tükendi.',
       badge: 'Giriş İzni Yok',
       time: formatDateTime(data.timestamp)
     });
@@ -1268,14 +1451,28 @@ function initRealtimeStream() {
   state.sseSource.addEventListener('CREDIT_UPDATED', (e) => {
     const data = JSON.parse(e.data);
     audioNotifier.playSuccessChime();
-    prependLiveCard({
-      type: 'topup',
-      icon: '💎',
-      title: `Ekstra Hak Eklendi: ${data.member.fullName}`,
-      desc: `+${data.addedCredits} Seans tanımlandı. Yeni toplam: ${data.remainingCredits}`,
-      badge: `+${data.addedCredits} Hak`,
-      time: formatDateTime(data.timestamp)
-    });
+    const isTime = data.member && (data.member.packageType === 'TIME_BASED' || data.member.packageType === 'UNLIMITED');
+
+    if (isTime) {
+      const expiryStr = data.member.expiresAt ? new Date(data.member.expiresAt).toLocaleDateString('tr-TR') : '';
+      prependLiveCard({
+        type: 'topup',
+        icon: '⏳',
+        title: `Süre Uzatıldı: ${data.member.fullName}`,
+        desc: `+${data.addedCredits} Gün eklendi. Yeni Bitiş Tarihi: ${expiryStr}`,
+        badge: `+${data.addedCredits} Gün`,
+        time: formatDateTime(data.timestamp)
+      });
+    } else {
+      prependLiveCard({
+        type: 'topup',
+        icon: '💎',
+        title: `Ekstra Hak Eklendi: ${data.member.fullName}`,
+        desc: `+${data.addedCredits} Seans tanımlandı. Yeni toplam: ${data.remainingCredits}`,
+        badge: `+${data.addedCredits} Hak`,
+        time: formatDateTime(data.timestamp)
+      });
+    }
     if (state.adminToken) loadAdminMembers();
   });
 
@@ -1523,9 +1720,14 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.quick-duration-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const input = document.getElementById('createMemberDurationDays');
-      if (input && btn.dataset.days) input.value = btn.dataset.days;
+      if (input && btn.dataset.days) {
+        input.value = btn.dataset.days;
+        input.dispatchEvent(new Event('input'));
+      }
     });
   });
+
+  initCreateMemberDateControls();
 
   // A4 Poster Modal Events
   const btnPrintA4Poster = document.getElementById('btnPrintA4Poster');

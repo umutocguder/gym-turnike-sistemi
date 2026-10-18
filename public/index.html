@@ -526,7 +526,7 @@
 
   </main>
 
-  <!-- MODAL: YÖNETİCİ EKSTRA HAK TANIMLAMA -->
+  <!-- MODAL: YÖNETİCİ EKSTRA HAK / SÜRE TANIMLAMA -->
   <div id="topupModalOverlay" class="modal-overlay">
     <div class="modal-dialog">
       <button class="modal-close-btn" id="topupModalClose">&times;</button>
@@ -534,11 +534,12 @@
       <p id="topupMemberCurrent" style="font-size: 0.88rem; color: var(--champagne-gold); margin-bottom: 1.5rem;"></p>
 
       <div class="form-group">
-        <label>Tanımlanacak Seans / Ders Sayısı</label>
-        <input type="number" id="topupCountInput" class="form-input" min="1" max="100" value="5">
+        <label id="topupCountLabel">Tanımlanacak Seans / Ders Sayısı</label>
+        <input type="number" id="topupCountInput" class="form-input" min="1" max="1000" value="5">
+        <div id="topupPreviewExpiry" style="display: none; font-size: 0.82rem; color: #10b981; font-weight: 700; margin-top: 6px;"></div>
       </div>
 
-      <div style="display: flex; gap: 8px; margin-bottom: 1.2rem;">
+      <div id="topupQuickButtonsRow" style="display: flex; gap: 8px; margin-bottom: 1.2rem; flex-wrap: wrap;">
         <button type="button" class="action-btn-sm quick-count-btn" data-add="1">+1 Hak</button>
         <button type="button" class="action-btn-sm quick-count-btn" data-add="3">+3 Hak</button>
         <button type="button" class="action-btn-sm quick-count-btn" data-add="5">+5 Hak</button>
@@ -614,8 +615,24 @@
         <!-- SEÇENEK 2: SÜRE KISITLI BAZLI GİRİŞ -->
         <div id="sectionTimeBased" style="display: none;">
           <div class="form-group">
+            <label for="createMemberStartDate">Üyelik Başlangıç Tarihi</label>
+            <input type="date" id="createMemberStartDate" class="form-input">
+            <small style="font-size: 0.75rem; color: var(--text-sub); display: block; margin-top: 4px;">
+              Bugünden başlatabilir veya ileri bir tarih seçebilirsiniz.
+            </small>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 0.8rem;">
+            <button type="button" class="action-btn-sm" id="btnStartToday">📅 Bugün</button>
+            <button type="button" class="action-btn-sm" id="btnStartNextWeek">🗓️ +7 Gün Sonra</button>
+            <button type="button" class="action-btn-sm" id="btnStartNextMonth">🗓️ Gelecek Ay Başı</button>
+          </div>
+
+          <div class="form-group">
             <label for="createMemberDurationDays">Geçerlilik Süresi (Gün Sayısı)</label>
             <input type="number" id="createMemberDurationDays" class="form-input" min="1" max="1000" value="30">
+            <div id="createMemberExpiryPreview" style="font-size: 0.82rem; color: var(--champagne-gold); font-weight: 700; margin-top: 6px;">
+              📅 Bitiş Tarihi: Hesaplanıyor...
+            </div>
             <small style="font-size: 0.75rem; color: var(--text-sub); display: block; margin-top: 4px;">
               Belirtilen gün boyunca sınırsız giriş hakkı tanınır. Süre dolunca erişim engellenir.
             </small>
