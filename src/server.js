@@ -451,11 +451,18 @@ export async function handleApiRequest(req, res) {
           remainingCredits: updateResult.remainingCredits,
           logEntry: updateResult.logEntry
         });
+        const isTime = updateResult.member.packageType === 'TIME_BASED' || updateResult.member.packageType === 'UNLIMITED';
+        const expiryFormatted = updateResult.member.expiresAt ? new Date(updateResult.member.expiresAt).toLocaleDateString('tr-TR') : '';
+        const msg = isTime
+          ? `Sayın ${updateResult.member.fullName} için üyelik süresi ${updateResult.addedDays || updateResult.addedCredits} gün uzatıldı. Yeni Bitiş Tarihi: ${expiryFormatted}`
+          : `Sayın ${updateResult.member.fullName} için ${updateResult.addedCredits} ekstra hak başarıyla tanımlandı.`;
+
         sendJson(res, 200, {
           success: true,
           member: updateResult.member,
           remainingCredits: updateResult.remainingCredits,
-          message: `Sayın ${updateResult.member.fullName} için ${updateResult.addedCredits} ekstra hak başarıyla tanımlandı.`
+          expiresAt: updateResult.member.expiresAt,
+          message: msg
         });
       } catch (err) {
         sendJson(res, 400, { success: false, message: err.message });
@@ -479,6 +486,7 @@ export async function handleApiRequest(req, res) {
       const packageType = isTimeBased ? 'TIME_BASED' : 'CREDIT_BASED';
       const durationDays = Number(body.durationDays || (isTimeBased ? 30 : 365));
       const totalCredits = isTimeBased ? 999 : Number(body.totalCredits || 12);
+      const startDate = body.startDate || null;
       const password = body.password || 'FitQueen2026!';
 
       let pkg = sanitizeInput(body.package || '');
@@ -507,6 +515,7 @@ export async function handleApiRequest(req, res) {
           packageType,
           totalCredits,
           durationDays,
+          startDate,
           password
         });
 

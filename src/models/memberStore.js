@@ -41,6 +41,7 @@ function seedUser(id, fullName, phone, rawPassword, pkg, pkgType, total, remaini
     totalCredits: total,
     remainingCredits: remaining,
     expiresAt: Date.now() + expiresDays * 24 * 60 * 60 * 1000,
+    startsAt: Date.now() - 30 * 24 * 60 * 60 * 1000,
     hasUnpaidDebt: false,
     status,
     qrCode: `FQC-MEMBER-${normalizedName}-${shortId}`,
@@ -126,11 +127,11 @@ class MemberStore {
           return m;
         });
       } catch {
-        this.members = [...INITIAL_MEMBERS];
+        this.members = JSON.parse(JSON.stringify(INITIAL_MEMBERS));
         this.persistMembers();
       }
     } else {
-      this.members = [...INITIAL_MEMBERS];
+      this.members = JSON.parse(JSON.stringify(INITIAL_MEMBERS));
       this.persistMembers();
     }
 
@@ -139,11 +140,11 @@ class MemberStore {
         const raw = fs.readFileSync(ATTENDANCE_FILE, 'utf-8');
         this.attendanceLogs = JSON.parse(raw);
       } catch {
-        this.attendanceLogs = [...INITIAL_ATTENDANCE];
+        this.attendanceLogs = JSON.parse(JSON.stringify(INITIAL_ATTENDANCE));
         this.persistAttendance();
       }
     } else {
-      this.attendanceLogs = [...INITIAL_ATTENDANCE];
+      this.attendanceLogs = JSON.parse(JSON.stringify(INITIAL_ATTENDANCE));
       this.persistAttendance();
     }
   }
@@ -256,6 +257,16 @@ class MemberStore {
     const isDuration = data.packageType === 'TIME_BASED' || data.packageType === 'UNLIMITED';
     const packageType = isDuration ? 'TIME_BASED' : 'CREDIT_BASED';
 
+    let startsAt = Date.now();
+    if (data.startDate) {
+      const parsed = new Date(data.startDate).getTime();
+      if (!Number.isNaN(parsed)) {
+        startsAt = parsed;
+      }
+    } else if (data.startsAt) {
+      startsAt = Number(data.startsAt);
+    }
+
     let totalCredits;
     let remainingCredits;
     let durationDays;
@@ -266,7 +277,7 @@ class MemberStore {
       durationDays = Number(data.durationDays || 30);
       totalCredits = 999;
       remainingCredits = 999;
-      expiresAt = data.expiresAt || (Date.now() + durationDays * 24 * 60 * 60 * 1000);
+      expiresAt = data.expiresAt || (startsAt + durationDays * 24 * 60 * 60 * 1000);
       if (data.package) {
         pkg = data.package;
       } else if (durationDays >= 365) {
@@ -284,9 +295,11 @@ class MemberStore {
       totalCredits = Number(data.totalCredits || 12);
       remainingCredits = totalCredits;
       durationDays = Number(data.durationDays || 365);
-      expiresAt = data.expiresAt || (Date.now() + durationDays * 24 * 60 * 60 * 1000);
+      expiresAt = data.expiresAt || (startsAt + durationDays * 24 * 60 * 60 * 1000);
       pkg = data.package || `${totalCredits} Seanslık Paket`;
     }
+
+    const initialStatus = startsAt > Date.now() ? 'SCHEDULED' : 'ACTIVE';
 
     const newMember = {
       id: newId,
@@ -299,9 +312,10 @@ class MemberStore {
       durationDays,
       totalCredits,
       remainingCredits,
+      startsAt,
       expiresAt,
       hasUnpaidDebt: false,
-      status: 'ACTIVE',
+      status: initialStatus,
       qrCode: `FQC-MEMBER-${normalizedName}-${newId.replace('fqc-', '')}`,
       role: 'MEMBER',
       createdAt: Date.now()
@@ -350,6 +364,47 @@ class MemberStore {
       throw new Error('Credit amount must be a positive number');
     }
 
+    const isTime = member.packageType === 'TIME_BASED' || member.packageType === 'UNLIMITED';
+
+    if (isTime) {
+      const now = Date.now();
+      const oldExpiresAt = member.expiresAt || now;
+      // If current expiresAt is in the future, extend it from that future date; otherwise start from today
+      const baseTime = (member.expiresAt && member.expiresAt > now) ? member.expiresAt : now;
+      const addedMs = added * 24 * 60 * 60 * 1000;
+      member.expiresAt = baseTime + addedMs;
+      member.durationDays = (member.durationDays || 0) + added;
+      member.status = 'ACTIVE';
+      this.persistMembers();
+
+      // Async sync to Supabase if configured
+      supabaseService.syncMember(member).catch(() => {});
+
+      const logEntry = {
+        id: `extend-${Date.now()}`,
+        memberId: member.id,
+        memberName: member.fullName,
+        phone: member.phone,
+        timestamp: Date.now(),
+        type: 'ADMIN_SUBSCRIPTION_EXTEND',
+        addedDays: added,
+        oldExpiresAt,
+        newExpiresAt: member.expiresAt,
+        performedBy: adminName,
+        note: note || `Yönetici üyelik süresini ${added} gün uzattı`
+      };
+
+      return {
+        member,
+        addedCredits: added,
+        addedDays: added,
+        remainingCredits: member.remainingCredits,
+        expiresAt: member.expiresAt,
+        isTimeBased: true,
+        logEntry
+      };
+    }
+
     const prevCredits = member.remainingCredits;
     member.remainingCredits += added;
     member.totalCredits += added;
@@ -379,6 +434,7 @@ class MemberStore {
       member,
       addedCredits: added,
       remainingCredits: member.remainingCredits,
+      isTimeBased: false,
       logEntry
     };
   }
@@ -406,7 +462,18 @@ class MemberStore {
       };
     }
 
-    // 2. Expiration check
+    // 2. Start date check (future-dated / scheduled membership)
+    if (member.startsAt && now < member.startsAt) {
+      const startDateStr = new Date(member.startsAt).toLocaleDateString('tr-TR');
+      return {
+        success: false,
+        reason: 'DENIED_NOT_STARTED',
+        message: `Üyeliğiniz henüz başlamamıştır. Başlangıç Tarihi: ${startDateStr}`,
+        member
+      };
+    }
+
+    // 3. Expiration check
     if (member.expiresAt && now > member.expiresAt) {
       return {
         success: false,
@@ -416,13 +483,13 @@ class MemberStore {
       };
     }
 
-    // 3. Credit deduction check
+    // 4. Credit deduction check
     if (member.packageType === 'CREDIT_BASED') {
       if (member.remainingCredits <= 0) {
         return {
           success: false,
           reason: 'NO_CREDITS_LEFT',
-          message: 'Ders/seans hakkınız kalmamıştır. Ekstra hak için resepsiyona başvurunuz.',
+          message: 'Kalan seans hakkınız tükenmiştir — Lütfen resepsiyondan paket yenileyiniz.',
           member
         };
       }
@@ -437,6 +504,12 @@ class MemberStore {
     member.lastEntryAt = now;
     this.persistMembers();
 
+    const isTime = member.packageType === 'TIME_BASED' || member.packageType === 'UNLIMITED';
+    const expiryFormatted = member.expiresAt ? new Date(member.expiresAt).toLocaleDateString('tr-TR') : 'Süresiz';
+    const noteText = isTime
+      ? `${member.package} — Süreli Üyelik Girişi (Bitiş: ${expiryFormatted})`
+      : `${member.package} — Geçiş Onaylandı`;
+
     // Save attendance log
     const logId = `att-${Date.now()}`;
     const logEntry = {
@@ -445,12 +518,12 @@ class MemberStore {
       memberName: member.fullName,
       phone: member.phone,
       timestamp: now,
-      deductedCredits: member.packageType === 'CREDIT_BASED' ? 1 : 0,
+      deductedCredits: isTime ? 0 : 1,
       remainingCredits: member.remainingCredits,
       gateId,
       method,
       status: 'GRANTED',
-      note: `${member.package} — Geçiş Onaylandı`
+      note: noteText
     };
 
     this.attendanceLogs.unshift(logEntry);
@@ -460,10 +533,14 @@ class MemberStore {
     supabaseService.syncAttendance(logEntry).catch(() => {});
     supabaseService.syncMember(member).catch(() => {});
 
+    const welcomeMsg = isTime
+      ? `Hoş geldiniz Sayın ${member.fullName}! Üyelik Bitiş Tarihi: ${expiryFormatted}`
+      : `Hoş geldiniz Sayın ${member.fullName}! İyi antrenmanlar dileriz.`;
+
     return {
       success: true,
       reason: 'GRANTED',
-      message: `Hoş geldiniz Sayın ${member.fullName}! İyi antrenmanlar dileriz.`,
+      message: welcomeMsg,
       member,
       remainingCredits: member.remainingCredits,
       attendanceLog: logEntry
@@ -482,8 +559,8 @@ class MemberStore {
   }
 
   resetToDefault() {
-    this.members = [...INITIAL_MEMBERS];
-    this.attendanceLogs = [...INITIAL_ATTENDANCE];
+    this.members = JSON.parse(JSON.stringify(INITIAL_MEMBERS));
+    this.attendanceLogs = JSON.parse(JSON.stringify(INITIAL_ATTENDANCE));
     this.persistMembers();
     this.persistAttendance();
   }

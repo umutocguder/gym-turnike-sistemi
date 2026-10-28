@@ -174,4 +174,62 @@ describe('Fit Queen Club Member & Turnstile Credit Deduct Engine Tests', () => {
     const newLogin = memberStore.validateMemberCredentials('05321112233', 'AyseNewPass2026!');
     assert.strictEqual(newLogin.success, true);
   });
+
+  it('should return Turkish error message when member has zero credits', () => {
+    const depletedMember = memberStore.getMemberById('fqc-104');
+    const result = evaluateAccessRequest(depletedMember);
+    assert.strictEqual(result.decision, ACCESS_DECISION.DENIED_NO_CREDITS);
+    assert.ok(result.message.includes('Kalan seans hakkınız tükenmiştir'));
+  });
+
+  it('should support future-dated start dates and deny entry before startsAt', async () => {
+    const futureMember = memberStore.addMember({
+      fullName: 'Hande Doğan',
+      phone: '05551239988',
+      packageType: 'TIME_BASED',
+      durationDays: 30,
+      startDate: new Date(Date.now() + 5 * 86400000).toISOString().split('T')[0],
+      password: 'Hande2026!'
+    });
+
+    assert.strictEqual(futureMember.status, 'SCHEDULED');
+    assert.ok(futureMember.startsAt > Date.now());
+
+    // Access before start date should be denied
+    const evalBefore = evaluateAccessRequest(futureMember);
+    assert.strictEqual(evalBefore.decision, ACCESS_DECISION.DENIED_NOT_STARTED);
+    assert.ok(evalBefore.message.includes('Üyeliğiniz henüz başlamamıştır'));
+
+    // Access on/after start date should be granted
+    const evalAfter = evaluateAccessRequest(futureMember, futureMember.startsAt + 1000);
+    assert.strictEqual(evalAfter.decision, ACCESS_DECISION.GRANTED);
+  });
+
+  it('should automatically extend time-based membership onto existing expiry date', () => {
+    const timeMember = memberStore.getMemberById('fqc-105'); // Elif Arı
+    const oldExpiresAt = timeMember.expiresAt;
+    assert.ok(oldExpiresAt > Date.now());
+
+    // Admin adds 30 days
+    const result = memberStore.addCredits(timeMember.id, 30, '1 Aylık Uzatma', 'İrfan Görgenç');
+    assert.strictEqual(result.isTimeBased, true);
+    assert.strictEqual(result.addedDays, 30);
+    assert.strictEqual(result.expiresAt, oldExpiresAt + 30 * 86400000);
+    assert.strictEqual(timeMember.expiresAt, oldExpiresAt + 30 * 86400000);
+    assert.strictEqual(result.logEntry.type, 'ADMIN_SUBSCRIPTION_EXTEND');
+  });
+
+  it('should display membership expiry date instead of remaining credits for time-based members', async () => {
+    const timeMember = memberStore.getMemberById('fqc-105');
+    const entryResult = await processTurnstileEntry({
+      memberId: timeMember.id,
+      gateId: 'turnike-1',
+      method: 'QR_SCAN'
+    });
+
+    assert.strictEqual(entryResult.success, true);
+    assert.ok(entryResult.message.includes('Üyelik Bitiş Tarihi:'));
+    assert.ok(entryResult.attendanceLog.note.includes('Süreli Üyelik Girişi'));
+    assert.strictEqual(entryResult.attendanceLog.deductedCredits, 0);
+  });
 });

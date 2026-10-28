@@ -13,6 +13,7 @@ export const ACCESS_DECISION = {
   GRANTED: 'GRANTED',
   DENIED_UNPAID: 'DENIED_UNPAID',
   DENIED_EXPIRED: 'DENIED_EXPIRED',
+  DENIED_NOT_STARTED: 'DENIED_NOT_STARTED',
   DENIED_NO_CREDITS: 'DENIED_NO_CREDITS',
   DENIED_UNKNOWN_MEMBER: 'DENIED_UNKNOWN_MEMBER',
   DENIED_RATE_LIMITED: 'DENIED_RATE_LIMITED'
@@ -28,7 +29,7 @@ export function evaluateAccessRequest(member, now = Date.now()) {
   if (!member) {
     return {
       decision: ACCESS_DECISION.DENIED_UNKNOWN_MEMBER,
-      message: 'Unregistered guest — Directed to reception approval.',
+      message: 'Unregistered guest — Kayıtsız misafir, resepsiyona yönlendirildi.',
       shouldTriggerRelay: false,
       deductedCredit: false
     };
@@ -38,36 +39,53 @@ export function evaluateAccessRequest(member, now = Date.now()) {
   if (member.hasUnpaidDebt || member.paymentStatus === 'OVERDUE') {
     return {
       decision: ACCESS_DECISION.DENIED_UNPAID,
-      message: 'Payment overdue — Please contact reception.',
+      message: 'Payment overdue — Aidat/ödeme gecikmiş, lütfen resepsiyona başvurunuz.',
       shouldTriggerRelay: false,
       deductedCredit: false
     };
   }
 
-  // 2. Check membership expiration date
+  // 2. Check scheduled future start date
+  if (member.startsAt && now < member.startsAt) {
+    const startDateStr = new Date(member.startsAt).toLocaleDateString('tr-TR');
+    return {
+      decision: ACCESS_DECISION.DENIED_NOT_STARTED,
+      message: `Üyeliğiniz henüz başlamamıştır — Başlangıç Tarihi: ${startDateStr}`,
+      shouldTriggerRelay: false,
+      deductedCredit: false
+    };
+  }
+
+  // 3. Check membership expiration date
   if (member.expiresAt && now > member.expiresAt) {
     return {
       decision: ACCESS_DECISION.DENIED_EXPIRED,
-      message: 'Membership expired — Package renewal required.',
+      message: 'Membership expired — Üyelik süreniz dolmuştur, paket yenilemesi gereklidir.',
       shouldTriggerRelay: false,
       deductedCredit: false
     };
   }
 
-  // 3. Check remaining lesson/session credits for credit-based packages
+  // 4. Check remaining lesson/session credits for credit-based packages
   if (member.packageType === 'CREDIT_BASED' && member.remainingCredits <= 0) {
     return {
       decision: ACCESS_DECISION.DENIED_NO_CREDITS,
-      message: 'No remaining credits — Please top up at reception.',
+      message: 'Kalan seans hakkınız tükenmiştir — Lütfen resepsiyondan paket yenileyiniz.',
       shouldTriggerRelay: false,
       deductedCredit: false
     };
   }
 
-  // 4. Authorized active member
+  // 5. Authorized active member
+  const isTime = member.packageType === 'TIME_BASED' || member.packageType === 'UNLIMITED';
+  const expiryFormatted = member.expiresAt ? new Date(member.expiresAt).toLocaleDateString('tr-TR') : 'Süresiz';
+  const welcomeMsg = isTime
+    ? `Hoş geldiniz Sayın ${member.fullName}! Üyelik Bitiş Tarihi: ${expiryFormatted}`
+    : `Hoş geldiniz Sayın ${member.fullName}! İyi antrenmanlar dileriz.`;
+
   return {
     decision: ACCESS_DECISION.GRANTED,
-    message: `Welcome, ${member.fullName}! Enjoy your workout.`,
+    message: welcomeMsg,
     shouldTriggerRelay: true,
     deductedCredit: member.packageType === 'CREDIT_BASED'
   };
