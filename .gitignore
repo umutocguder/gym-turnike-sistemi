@@ -47,3 +47,8 @@ secrets.plist
 *.keystore
 id_rsa*
 id_ed25519*
+
+# Autonomous backup rotation
+data/backups/*_backup_*.json
+!data/backups/gym_latest_backup.json
+!data/backups/gym_checksums.json
