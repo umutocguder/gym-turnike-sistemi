@@ -52,3 +52,6 @@ id_ed25519*
 data/backups/*_backup_*.json
 !data/backups/gym_latest_backup.json
 !data/backups/gym_checksums.json
+
+# graphify generated knowledge graph
+graphify-out/
