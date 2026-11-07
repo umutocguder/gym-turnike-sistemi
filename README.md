@@ -11,7 +11,7 @@
   [![Build & Test Status](https://img.shields.io/badge/Tests-17%2F17%20Passed%20(100%25)-10b981?style=for-the-badge&logo=node.js&logoColor=white)](tests/)
   [![Code Quality & Lint](https://img.shields.io/badge/Lint-Zero%20Errors%20(Rule%2020)-38bdf8?style=for-the-badge&logo=eslint&logoColor=black)](scripts/lintCheck.js)
   [![Trello Board](https://img.shields.io/badge/Trello-Fit%20Queen%20Club-0079bf?style=for-the-badge&logo=trello&logoColor=white)](https://trello.com/b/5M7Y80vh/fit-queen-club-i%CC%87rfan-g%C3%B6rgen%C3%A7)
-  [![Vercel Deployment](https://img.shields.io/badge/Vercel-Production%20Live-white?style=for-the-badge&logo=vercel&logoColor=black)](https://fitqueen-club.vercel.app)
+  [![Vercel Deployment](https://img.shields.io/badge/Vercel-Production%20Live-white?style=for-the-badge&logo=vercel&logoColor=black)](https://gym.11hopem.com)
   [![Proprietary License](https://img.shields.io/badge/License-11Hopem%20Proprietary-ff4d8d?style=for-the-badge)](AGENTS.md)
 
   <p align="center">
