@@ -81,7 +81,7 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
 
 ### [2026-10-12 14:02] - Vercel Production Canlıya Alma & Otomatik GitHub CI/CD Bağlantısı
 - **Canlı Dağıtım**: Kural 6 (Vercel Dağıtımlarında Temiz Domain ve Otomatik GitHub CI/CD) uyarınca proje Vercel üzerinde canlıya alındı.
-- **Canlı URL**: [`https://fitqueen-club.vercel.app`](https://fitqueen-club.vercel.app) (Clean Domain, HTTP 200 OK).
+- **Canlı URL**: [`https://gym.11hopem.com`](https://gym.11hopem.com) (Clean Domain, HTTP 200 OK).
 - **GitHub CI/CD Bağlantısı**: `vercel git connect https://github.com/umutocguder/gym-turnike-sistemi` komutuyla bağlandı; her `git push origin main` Vercel tarafından otomatik derlenip canlıya çıkacak şekilde yapılandırıldı.
 - **Trello Güncellemesi**: "Fit Queen Club Web Sitesi Yenileme" kartı `Yayında` listesine taşındı ve canlı Vercel URL'si karta eklendi.
 
@@ -115,7 +115,7 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
 - **Doğrulama & Canlı Yayın**:
   - `npm run lint`: 15 dosya tarandı, **0 lint hatası**.
   - `npm test`: 5 süit, **25/25 test %100 başarılı**.
-  - `npx vercel --prod --yes`: Canlı Vercel ortamına (`https://fitqueen-club.vercel.app`) başarıyla dağıtıldı.
+  - `npx vercel --prod --yes`: Canlı Vercel ortamına (`https://gym.11hopem.com`) başarıyla dağıtıldı.
   - Canlı API testleri (`curl /api/health`, `curl /api/auth/captcha`, `curl -X POST /api/auth/admin-login`, `curl /api/admin/members`) 200 OK ile doğrulandı.
 
 ---
@@ -157,7 +157,7 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
 - **Doğrulama**:
   - `npm run lint`: 15 dosya tarandı, **0 hata**.
   - `npm test`: 5 test süiti, **27/27 test %100 başarılı** (Sürtünmesiz giriş ve bal küpü testleri eklendi).
-  - Vercel Canlı Dağıtım: `https://fitqueen-club.vercel.app` başarıyla güncellendi.
+  - Vercel Canlı Dağıtım: `https://gym.11hopem.com` başarıyla güncellendi.
   - Canlı Ortam Doğrulaması: Canlı sunucuda hem üye (`Ayşe Yılmaz`) hem yönetici (`İrfan Görgenç`) oturum açma, bal küpü bot yakalama ve hatalı şifre sayaç düşüşü curl ile 200/400 yanıtlarıyla test edilip doğrulandı.
   - Git: `origin/main` dalına commit edilip pushlandı.
 
@@ -190,7 +190,7 @@ Bu doküman, FitPass Spor Salonu Turnike & Akıllı Geçiş Sistemi projesinde g
 - **Doğrulama & Canlı Yayın**:
   - `npm run lint`: 15 dosya tarandı, **0 hata**.
   - `npm test`: 5 test süiti, **34/34 test %100 başarılı** (+7 yeni test eklendi).
-  - Vercel Canlı Dağıtım: `https://fitqueen-club.vercel.app` üzerine canlıya alındı.
+  - Vercel Canlı Dağıtım: `https://gym.11hopem.com` üzerine canlıya alındı.
   - Canlı testler (`scan-club-qr`, telefonla giriş, `create-member`, `reset-password`) 200/201 yanıtlarıyla doğrulanıp onaylandı.
 
 
