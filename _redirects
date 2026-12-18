@@ -1,3 +1,16 @@
+# Hide internal repo files from the public site
+/.clinerules / 301
+/.cursorrules / 301
+/.gitignore / 301
+/AGENTS.md / 301
+/CLAUDE.md / 301
+/README.md / 301
+/WORKLOG.md / 301
+/package.json / 301
+/tests/* / 301
+/.github/* / 301
+/scripts/* / 301
+
 /11hopem https://11hopem.com 302
 /11Hopem https://11hopem.com 302
 /11hopem.com https://11hopem.com 302
