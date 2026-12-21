@@ -5,7 +5,6 @@
  */
 
 export const FIREBASE_ECOSYSTEM_CONFIG = {
-  account: 'umutocgdr@gmail.com',
   projectId: 'hopem-software-cloud',
   projectNumber: '691994382715',
   apiKey: 'AIzaSyDJSfun5o2TfsM7LCswtb78dPARITGJTxs',
