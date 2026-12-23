@@ -63,3 +63,5 @@ GEMINI.md
 WORKLOG.md
 .cursorrules
 .clinerules
+data/attendance_logs.json
+data/backups/
